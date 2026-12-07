@@ -46,7 +46,7 @@
 
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;color:var(--ink);background:var(--ground);font-family:Geist,Arial,sans-serif}
-body{--ink:#182431;--muted:#526172;--line:#d4dce3;--ground:#edf1f4;--surface:#fff;--accent:#00569f;--wash:#e9f2fa;--high:#a32629;--high-bg:#fff0ed;--medium:#79520f;--medium-bg:#fff4d8;--green:#176045;font-size:14px}
+body{--ink:#182431;--muted:#526172;--line:#d4dce3;--ground:#edf1f4;--surface:#fff;--accent:#00569f;--wash:#e9f2fa;--critical:#fff;--critical-bg:#a32629;--high:#a32629;--high-bg:#fff0ed;--medium:#79520f;--medium-bg:#fff4d8;--low:#1d4f7a;--low-bg:#e6f0fa;--unsure:#5b4a86;--unsure-bg:#efeaf8;--green:#176045;font-size:14px}
 button,input{font:inherit;color:inherit}
 button,a{touch-action:manipulation}
 button{cursor:pointer}
@@ -79,6 +79,14 @@ button:active{transform:translateY(1px)}
 .search input::placeholder{color:var(--muted)}
 .severity{font-size:11px;font-weight:600;display:inline-block;border-radius:4px;padding:4px 7px;background:var(--medium-bg);color:var(--medium);white-space:nowrap}
 .severity.high{background:var(--high-bg);color:var(--high)}
+.severity.critical{background:var(--critical-bg);color:var(--critical)}
+.severity.medium{background:var(--medium-bg);color:var(--medium)}
+.severity.low{background:var(--low-bg);color:var(--low)}
+.severity.unsure{background:var(--unsure-bg);color:var(--unsure)}
+/* The dark deck theme's tones for the levels it does not remap itself (High/Medium come from
+   --color-danger/--color-down): same lightness and chroma, a distinct hue per level. Critical is
+   the only filled badge, so it outranks High at a glance. */
+.workbench{--critical:oklch(0.2 0.03 28);--critical-bg:oklch(0.72 0.17 28);--low:oklch(0.8 0.09 240);--low-bg:oklch(0.27 0.04 240);--unsure:oklch(0.8 0.09 300);--unsure-bg:oklch(0.27 0.045 300)}
 .issue-title{font-weight:560;line-height:1.4}
 .issue-path{font-size:11px;color:var(--muted);overflow-wrap:anywhere;line-height:1.5}
 .state-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:8px}
@@ -472,8 +480,9 @@ body.workbench{height:100dvh;overflow:hidden;overscroll-behavior:none}
 .workbench .nav-label,.workbench.sidebar-collapsed .nav-label{min-height:20px;line-height:20px}
 }
 
-/* The lane list is the only scrolling region on the board. Named so the parity test can see it. */
-.column-body{overflow-y:auto;overscroll-behavior:contain}
+/* The lane list is the only scrolling region on the board. Named so the parity test can see it.
+   Board only: elsewhere the list is not height-bounded, and containment would swallow the wheel. */
+.workbench.board-view .column-body{overflow-y:auto;overscroll-behavior:contain}
 
 /* The flat register (archive, run detail) lays cards out in fixed columns, so its cells must
    never push into one another: real class names and IDs are longer than the prototype's. */

@@ -57,3 +57,28 @@ assert.ok(!/slice\(0,\s*\d+\)|substring\(/.test(js), 'detail text must never be 
 assert.match(css, /white-space:\s*pre-wrap/)
 
 console.log('issues-ui-parity interactions: ok')
+
+// Every severity reads differently at a glance, and an undecided finding carries its own label
+// instead of the empty cell a refuted one has.
+for (const level of ['critical', 'high', 'medium', 'low', 'unsure']) {
+  assert.match(css, new RegExp('\\.severity\\.' + level + '\\s*\\{'), 'missing .severity.' + level)
+}
+const colorOf = level => css.match(new RegExp('\\.severity\\.' + level + '\\s*\\{([^}]*)\\}'))[1]
+assert.notEqual(colorOf('medium'), colorOf('low'), 'Medium and Low must not share a color')
+assert.match(js, /'Unsure'/)
+assert.ok(!/card\.severity === 'High' \? ' high'/.test(js), 'severity class must cover every level')
+
+console.log('issues-ui-parity severity labels: ok')
+
+// Only the board bounds a lane's height. Elsewhere (false positives, run detail) the lane list
+// is as tall as its cards and never scrolls itself, so overscroll containment there swallows the
+// wheel instead of handing it to the page: the list becomes unscrollable.
+const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)]
+const containing = rules.filter(([, sel, body]) =>
+  /\.column-body/.test(sel) && /overscroll-behavior:\s*contain/.test(body))
+assert.ok(containing.length > 0, 'the board lane must still contain its own scroll')
+for (const [, sel] of containing) {
+  assert.match(sel, /\.board-view/, 'lane scroll containment must be scoped to the board view')
+}
+
+console.log('issues-ui-parity scroll scope: ok')
