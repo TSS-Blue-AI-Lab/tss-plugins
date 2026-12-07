@@ -142,13 +142,16 @@ export async function publishArtifacts(options) {
   }
 
   // --- 2. Recompute the corpus hash FIRST with the SAME exclusion policy prepare used:
-  //        fixed denylist, marker-owned run dirs skipped, and the run dir itself excluded
-  //        when it sits inside the target. Any mismatch aborts before any copy or prune. ---
+  //        fixed denylist, marker-owned run dirs skipped, the run dir itself excluded
+  //        when it sits inside the target, and the run's scope. Any mismatch aborts before
+  //        any copy or prune. ---
   const canonicalTarget = await realpath(target)
   const canonicalRunDir = await realpath(runDir)
   const extraExcluded = canonicalRunDir.startsWith(canonicalTarget + sep) ? [canonicalRunDir] : []
+  // The scope comes from the marker prepare wrote, not from a flag: a scoped run hashed only its
+  // scope, so re-hashing the whole target would never match.
   const { files, internalSymlinks, externalSymlinks, excludedRunDirs } =
-    await enumerateSource(canonicalTarget, { extraExcluded })
+    await enumerateSource(canonicalTarget, { extraExcluded, scope: marker.scope ?? [] })
   // The legitimate run directory is declared above, so anything left here is an UNDECLARED
   // secaudit-run.json marker whose subtree was dropped from the audit on both sides of this
   // gate — the hashes would agree and we would certify a pruned corpus as pristine. Abort.
