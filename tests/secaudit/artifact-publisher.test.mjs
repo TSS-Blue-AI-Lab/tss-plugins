@@ -399,4 +399,42 @@ assert.match(trace, /sourceFiles|Source files/i, 'trace.md must include coverage
   console.log('artifact-publisher dismissal: ok')
 }
 
+// --- Scoped run: the gate re-hashes the SAME scope prepare hashed, read from the marker ---
+{
+  const target = makeTarget()
+  mkdirSync(join(target, 'lib'))
+  writeFileSync(join(target, 'lib', 'mod.py'), 'x = 1\n', 'utf8')
+  const scopedHash = async () => {
+    const canonical = await realpath(target)
+    const { files, internalSymlinks, externalSymlinks } = await enumerateSource(canonical, { scope: ['lib'] })
+    return hashSource(canonical, files, [...internalSymlinks, ...externalSymlinks])
+  }
+  const scopedRun = () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'secaudit-rundir-'))
+    writeFileSync(join(runDir, 'secaudit-run.json'), JSON.stringify({
+      marker: 'secaudit-run', formatVersion: 2, runId: 'test-run', state: 'prepared', scope: ['lib'],
+    }), 'utf8')
+    const work = makeWork(runDir)
+    return { runDir, work, ledgerPath: join(work, 'sast', 'run-ledger.json') }
+  }
+
+  // Unchanged scoped corpus publishes, and a change OUTSIDE the scope does not break it.
+  const expectedCorpusSha256 = await scopedHash()
+  writeFileSync(join(target, 'app.py'), 'print(2)\n', 'utf8')
+  const ok = scopedRun()
+  const summary = await publishArtifacts({ target, expectedCorpusSha256, ...ok })
+  assert.strictEqual(summary.state, 'complete', 'a scoped run must publish when its scope is unchanged')
+
+  // A change INSIDE the scope is still caught.
+  writeFileSync(join(target, 'lib', 'mod.py'), 'x = 2\n', 'utf8')
+  const bad = scopedRun()
+  await assert.rejects(
+    () => publishArtifacts({ target, expectedCorpusSha256, ...bad }),
+    /corpus not pristine/,
+  )
+  assert.deepStrictEqual(readdirSync(bad.work).sort(), ['sast', 'scratch', 'src'])
+
+  console.log('artifact-publisher scoped run: ok')
+}
+
 console.log('PASS artifact-publisher')
