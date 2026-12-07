@@ -25,11 +25,12 @@ const SECTIONS = [
 
 // A run's record is read by a human deciding what to look at first, so it leads with the worst
 // thing the run found. Severity order is the report contract's own (Critical, High, Medium,
-// Low); a finding with no severity — refuted, or awaiting a defect determination — sorts last
-// because the audit did not rate it, not because it is harmless. Path and line break ties so
-// the order is stable between reads.
+// Low). A finding awaiting a defect determination (Challenge said UNSURE) comes next as its own
+// group, and a refuted one sorts last — both because the audit did not rate them, not because
+// they are harmless. Path and line break ties so the order is stable between reads.
 const SEVERITY_RANK = new Map([['Critical', 0], ['High', 1], ['Medium', 2], ['Low', 3]])
-const severityRank = card => SEVERITY_RANK.get(card.severity) ?? 99
+const UNSURE_RANK = 4
+const severityRank = card => SEVERITY_RANK.get(card.severity) ?? (card.unsure ? UNSURE_RANK : 99)
 
 function bySeverity(a, b) {
   const rank = severityRank(a) - severityRank(b)
@@ -44,6 +45,11 @@ function latestObservationRecord(issue) {
   return { ...last, ...(issue.evidence?.[last.observationId] ?? {}) }
 }
 
+// Unrated because Challenge could not decide — not refuted. Read from the latest evidence, which
+// every stored observation keeps, so older stores without a bucket still qualify.
+const isUnsure = issue =>
+  issue.severity == null && latestObservationRecord(issue).challengeVerdict === 'UNSURE'
+
 export function toCard(issue) {
   return {
     id: issue.id,
@@ -52,6 +58,7 @@ export function toCard(issue) {
     line: issue.line,
     title: issue.title,
     severity: issue.severity,          // null stays null: a missing severity is not invented
+    unsure: isUnsure(issue),
     ambiguous: Boolean(issue.ambiguous),
     // 'human' (a reviewer dismissed it) or 'audit' (the audit refuted it); null on the board.
     suppressedBy: issue.humanState === 'suppressed' ? (issue.suppressedBy ?? 'human') : null,
@@ -70,6 +77,8 @@ export function boardView(store) {
     if (issue.humanState === 'suppressed') { archivedCount += 1; continue }
     columns[issue.humanState].push(toCard(issue))
   }
+  // Each lane reads worst-first, like a run's record.
+  for (const cards of Object.values(columns)) cards.sort(bySeverity)
   return { revision: store.revision, columns, archivedCount, ambiguousCount }
 }
 
@@ -91,7 +100,7 @@ export function detailView(store, issueId) {
     .filter(s => typeof s.text === 'string' && s.text.trim().length > 0)
   return {
     revision: store.revision,
-    issue: { ...issue, latestObservation: latest },
+    issue: { ...issue, unsure: isUnsure(issue), latestObservation: latest },
     // Same source as the card's buttons, so the detail can never offer a rejected move either.
     allowedActions: ALLOWED[issue.humanState] ?? [],
     sections,
