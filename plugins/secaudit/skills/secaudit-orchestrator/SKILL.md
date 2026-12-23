@@ -23,7 +23,7 @@ The full pipeline spawns one agent per Hunter, one Challenger per Hunter that pr
 ## Reliability rules (fail loud)
 The workflow enforces these in code; here they depend on you following them:
 - A dead subagent (error, or empty/garbage return) is retried ONCE. If it is still dead after the retry, STOP the whole run and tell the user which stage failed — never continue past a missing artifact.
-- This applies to: each Hunter, each per-Hunter Challenger, each Trace batch, and every single-agent stage (Recon Map, finding-collection, Dedupe, Trace merge, Generate Artifacts' assemble/render/publish).
+- This applies to: each Hunter, each per-Hunter Challenger, each Trace batch, and every single-agent stage (Recon Map, finding-collection, Dedupe, Trace merge, Generate Artifacts' assemble/publish). A Trace batch that returns no usable verdict for a record is incomplete: re-trace only those records, once.
 - Rationale: a silently dropped Hunter means partial coverage, and an un-challenged finding silently vanishes at Dedupe (only DEFECT-tagged findings carry forward). Both produce a false all-clear — worse than no report.
 
 ## Step 0 — resolve PLUGIN_ROOT (once, then reuse)
@@ -106,23 +106,36 @@ If the client has no planning tool, print a `— stage N/<total>: <name> —` li
 This is display only: it never changes the stage order, the fan-out, or the single-replay
 bound below. The sweep still runs at most once whatever the plan shows.
 
+## Reconcile (after Dedupe, Trace and Assemble)
+
+A lost finding still leaves a valid-looking report, so a script compares the stage files:
+
+```
+node "<PLUGIN_ROOT>/skills/secaudit-generate-artifacts/scripts/reconcile-findings.mjs" --run-dir "$RUNDIR" --stage <dedupe|trace|report> [--hunters <comma-separated classes>]
+```
+
+`--hunters` is required for `report`. It prints `{stage, problems}` and exits non-zero when a
+finding was lost or changed. Fix the file that stage wrote, from the existing evidence, and run
+it again until `problems` is empty. Never invent a verdict to satisfy it; if that file alone
+cannot fix a problem, STOP and report it. Publish repeats the `report` check.
+
 ## Stages (run in this order)
 1. **Recon** — run `sast-analysis` on `$WORK` → `sast/architecture.md` (+ `## Hunt Tasks`). Blocking.
 2. **Hunt** — one subagent per Hunter (`sast-<class>`) in parallel, each reading `architecture.md`, writing `sast/<class>-results.md` ending in `## Coverage`. Dead Hunters: retry once, then abort the run — never report on partial coverage (Reliability rules). Each Hunter runs its own skill's method INLINE (no nested subagents — this stage is already fanned out one per Hunter) and reports candidate findings with evidence and a `**Confidence:**` line only; it must NOT judge reachability or suppress uncertain findings (Challenge and Trace do that). (Dependency and vulnerability scanning of manifests/lockfiles is out of scope for this pipeline; run it as a separate standalone step afterward if needed.)
 3. **Challenge (fan-out, one Challenger per Hunter)** — collect every un-challenged finding across all `sast/*-results.md` (enumeration only — no judging); group them by Hunter class, then dispatch fresh `secaudit-challenge` subagents in parallel, **one per Hunter that produced new findings**, each handling ONLY that Hunter's findings (cold re-read, judge each independently). Each annotates only its assigned findings (`DEFECT`/`NOT-A-DEFECT`/`UNSURE` + `**Challenge:**`). Do not run one agent over ALL findings, do not batch across Hunters, and do not spawn one agent per finding. Dead Challengers: retry once, then abort (Reliability rules). After Challenge, reconcile: every finding in `sast/*-results.md` must carry a `**Challenge:**` line — a residual un-converted finding would silently drop at Dedupe, so STOP and report it instead of continuing.
 4. **Blindspot Sweep (OPTIONAL, single replay — off by default)** — run `secaudit-blindspot-sweep`, which reads every Hunter's own `## Coverage` self-report (Covered / Not covered / Shallow) against `architecture.md` and writes `sast/blindspot-tasks.md`. If it lists real tasks, run ONE more Hunt round scoped to those tasks (append a new `## Round 2` section per affected results file — never rewrite or reorder existing sections), then Challenge the new findings (stage 3 rules — one Challenger per Hunter with new findings). **This is a single pass: do not replay more than once, and skip entirely if the sweep finds no real gaps.**
-5. **Dedupe** — run `secaudit-dedupe` → `sast/deduped.md` (carries forward only DEFECT-tagged findings, collapsed to one record per root cause, plus a separate UNSURE section).
+5. **Dedupe** — run `secaudit-dedupe` → `sast/deduped.md` (carries forward only DEFECT-tagged findings, collapsed to one record per root cause, plus a separate UNSURE section). Then reconcile with `--stage dedupe`.
 6. **Trace (fan-out, batched, capped, race-safe)** — two phases, never one agent over all DEFECTs (it collapses each into a shallow slice at scale):
    - *Collect*: list every `### [DEFECT]` record in `sast/deduped.md` that lacks a `**Trace:**` line (enumeration only).
-   - *Phase A (parallel, READ-ONLY)*: fan out `secaudit-trace` subagents over batches of those records (cap = Hunter count, default 5 per subagent, grow the batch not the agent count — see Cost controls). Each traces its records independently and RETURNS verdicts (`REACHABLE` / `UNREACHABLE` / `NEEDS-PROOF` + one-line evidence: entry→sink path, no-path reason, or the exact dynamic test). They must NOT edit any file — parallel writers clobber the single shared `deduped.md`.
-   - *Phase B (single writer)*: ONE merge pass adds `**Trace:** <verdict> — <evidence>` under each matching record, keyed strictly by file:line. Nothing else changes.
+   - *Phase A (parallel, READ-ONLY)*: fan out `secaudit-trace` subagents over batches of those records (cap = Hunter count, default 5 per subagent, grow the batch not the agent count — see Cost controls). Each traces its records independently and RETURNS exactly one verdict per record, by a unique id you assign (`T1`, `T2`, … — two records can share a file:line) (`REACHABLE` / `UNREACHABLE` / `NEEDS-PROOF` + one-line evidence: entry→sink path, no-path reason, or the exact dynamic test). They must NOT edit any file — parallel writers clobber the single shared `deduped.md`.
+   - *Phase B (single writer)*: ONE merge pass adds `**Trace:** <verdict> — <evidence>` under the record with the same title, location and class. Nothing else changes. Then reconcile with `--stage trace`.
    - Dead batches: retry once, then abort (Reliability rules).
 7. **Generate Artifacts** — read `<PLUGIN_ROOT>/skills/secaudit-generate-artifacts/SKILL.md` and run its Generate then Publish steps exactly (same schema and scripts the workflow uses — collect → assemble → publish):
    - *Collect* was already done in Recon / Prepare (`secaudit-runtime.mjs prepare` → `{coverage, corpusSha256, generatedDate}`).
-   - *Assemble* (Generate) — build `$WORK/sast/report-data.json` from `architecture.md`, every `$WORK/sast/*-results.md`, `$WORK/sast/deduped.md`, and the Hunter list/`generatedDate`/`coverage` captured above. `NOT-A-DEFECT` findings come from the per-Hunter results files; `DEFECT`/`UNSURE` records come from `deduped.md`. Validate against `report-data.schema.json` (`validateReportData` from `report-contract.mjs`) before moving on. Never hand-write visible buckets or counts yourself — `report-data.json` is the run's
+   - *Assemble* (Generate) — build `$WORK/sast/report-data.json` from `architecture.md`, every `$WORK/sast/*-results.md`, `$WORK/sast/deduped.md`, and the Hunter list/`generatedDate`/`coverage` captured above. `NOT-A-DEFECT` findings come from the per-Hunter results files; `DEFECT`/`UNSURE` records come from `deduped.md`. Validate against `report-data.schema.json` (`validateReportData` from `report-contract.mjs`), then reconcile with `--stage report`, before moving on. Never hand-write visible buckets or counts yourself — `report-data.json` is the run's
      structured record, and the human view is the `secaudit:issues` dashboard, not a rendered
      report.
-   - *Publish* — first write `$WORK/sast/run-ledger.json` (the ledger lines, Hunter list, whether the Blindspot Sweep replayed, and the final Challenge batch count), then:
+   - *Publish* — first write `$WORK/sast/run-ledger.json` as `{"stages": [<ledger lines>], "hunters": [<classes that ran>], "blindspotReplayed": <bool>, "finalChallengeBatchCount": <n>}` (publish refuses a ledger without `hunters`), then:
      ```
      node "<PLUGIN_ROOT>/skills/secaudit-generate-artifacts/scripts/publish-artifacts.mjs" \
        --target "<target>" \

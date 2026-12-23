@@ -41,6 +41,8 @@ a location. `[NOT-A-DEFECT]` findings stay dropped, as before.
     **Challenge:** Destination host comes from a config value of unclear origin; cannot confirm if user-influenced.
 
 Rules:
+- List every merged location under `**Variants:**` as an exact `path:line`, comma-separated. A
+  finding that is neither a record nor a listed variant counts as lost and blocks the report.
 - Preserve the `**Challenge:**` reason on the primary record.
 - Do not drop a distinct root cause just because it is the same attack class.
 - If there are zero DEFECT findings, write `sast/deduped.md` with `_No confirmed defects._` (still include the `## Unsure` section if any UNSURE findings exist).

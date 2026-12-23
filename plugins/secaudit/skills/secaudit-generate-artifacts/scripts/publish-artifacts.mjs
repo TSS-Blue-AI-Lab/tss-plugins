@@ -9,8 +9,9 @@ import { readdir, readFile, writeFile, rename, rm, stat, realpath } from 'node:f
 import { join, sep, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { validateReportData, summaryFor } from './report-contract.mjs'
+import { reconcileFindings } from './reconcile-findings.mjs'
 import { enumerateSource, hashSource } from '../../run/scripts/source-corpus.mjs'
-import { readMarker, updateMarker, MARKER_NAME } from '../../run/scripts/run-paths.mjs'
+import { assertTransition, readMarker, updateMarker, MARKER_NAME } from '../../run/scripts/run-paths.mjs'
 import { computeAnchor, fingerprintFor } from '../../issues/scripts/fingerprint.mjs'
 import { suppressedIndex, markSuppressed } from '../../issues/scripts/known-issues.mjs'
 
@@ -102,6 +103,22 @@ export async function annotateAnchors(reportData, work) {
   return { ...reportData, findings }
 }
 
+async function finishCleanup(work, runDir) {
+  const cleanup = await pruneWorkExceptSast(work)
+  const state = cleanup.ok ? 'complete' : 'cleanup-incomplete'
+  await updateMarker(runDir, { state, cleanup })
+  return { state, cleanup }
+}
+
+// The caller retries when a reply is lost, which can be after this script already succeeded. The
+// source copy is gone by then, so publishing again would replace every anchor with null and break
+// each finding's link to its history. Report what was published; only cleanup may still be owed.
+async function resumePublished(marker, { work, runDir, reportDataPath }) {
+  const { findings } = validateReportData(JSON.parse(await readFile(reportDataPath, 'utf8')))
+  const { state, cleanup } = marker.state === 'complete' ? marker : await finishCleanup(work, runDir)
+  return { ...summaryFor(findings), state, cleanup }
+}
+
 export async function publishArtifacts(options) {
   const {
     target, expectedCorpusSha256, work, runDir, ledgerPath, templateVersion = 1,
@@ -141,6 +158,10 @@ export async function publishArtifacts(options) {
     throw new Error('publish-artifacts: work must be the run directory\'s own work tree (expected ' + expectedWork + ', got ' + work + ')')
   }
 
+  if (marker.publishedUtc) return resumePublished(marker, { work, runDir, reportDataPath })
+  // Checked before any write, not when the state is finally recorded.
+  assertTransition(marker.state, 'published')
+
   // --- 2. Recompute the corpus hash FIRST with the SAME exclusion policy prepare used:
   //        fixed denylist, marker-owned run dirs skipped, the run dir itself excluded
   //        when it sits inside the target, and the run's scope. Any mismatch aborts before
@@ -173,6 +194,14 @@ export async function publishArtifacts(options) {
 
   const reportData = validateReportData(JSON.parse(await readFile(reportDataPath, 'utf8')))
   const ledger = JSON.parse(await readFile(ledgerPath, 'utf8'))
+  if (!Array.isArray(ledger?.hunters) || ledger.hunters.length === 0) {
+    throw new Error('publish-artifacts: the ledger must list the hunters that ran in "hunters"')
+  }
+  const { problems } = await reconcileFindings({ runDir, stage: 'report', hunters: ledger.hunters })
+  if (problems.length > 0) {
+    throw new Error('publish-artifacts: the report does not match the audit evidence:\n- '
+      + problems.join('\n- '))
+  }
 
   // --- 3. Pristine: copy artifacts via .tmp siblings, rename only after each
   //        write succeeds, THEN prune the work tree. ---
@@ -200,11 +229,7 @@ export async function publishArtifacts(options) {
     artifacts: ['trace.md'],
   })
 
-  const cleanup = await pruneWorkExceptSast(work)
-  const state = cleanup.ok ? 'complete' : 'cleanup-incomplete'
-  await updateMarker(runDir, { state, cleanup })
-
-  return { ...summaryFor(dismissed.findings), state, cleanup }
+  return { ...summaryFor(dismissed.findings), ...await finishCleanup(work, runDir) }
 }
 
 function parseArgs(argv) {

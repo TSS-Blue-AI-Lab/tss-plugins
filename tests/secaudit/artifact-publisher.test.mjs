@@ -11,6 +11,7 @@ import assert from 'node:assert'
 import { publishArtifacts } from '../../plugins/secaudit/skills/secaudit-generate-artifacts/scripts/publish-artifacts.mjs'
 import { enumerateSource, hashSource } from '../../plugins/secaudit/skills/run/scripts/source-corpus.mjs'
 import { computeAnchor, fingerprintFor } from '../../plugins/secaudit/skills/issues/scripts/fingerprint.mjs'
+import { writeEvidence } from './evidence-fixture.mjs'
 import { emptyStore, writeStore } from '../../plugins/secaudit/skills/issues/scripts/issue-store.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -47,7 +48,8 @@ function populateWork(work) {
   const sastDir = join(work, 'sast')
   mkdirSync(sastDir)
   writeFileSync(join(sastDir, 'report-data.json'), JSON.stringify(reportData), 'utf8')
-  writeFileSync(join(sastDir, 'run-ledger.json'), JSON.stringify({ stage: 'report', status: 'complete' }), 'utf8')
+  writeFileSync(join(sastDir, 'run-ledger.json'), JSON.stringify({ stage: 'report', status: 'complete', hunters: reportData.metadata.hunters }), 'utf8')
+  writeEvidence(sastDir, reportData)
   // The copied source the findings point at. Anchors are computed against this tree at publish
   // time, so a work tree without it exercises the wrong path.
   mkdirSync(join(work, 'src'), { recursive: true })
@@ -435,6 +437,59 @@ assert.match(trace, /sourceFiles|Source files/i, 'trace.md must include coverage
   assert.deepStrictEqual(readdirSync(bad.work).sort(), ['sast', 'scratch', 'src'])
 
   console.log('artifact-publisher scoped run: ok')
+}
+
+// --- Retrying a publish must not touch what the first one wrote ---------------
+// The workflow retries when the agent's reply is lost, after the script already succeeded. The
+// source copy is gone by then, so recomputing anchors would erase every finding's identity.
+const publishRun = f => publishArtifacts({
+  target: f.target, expectedCorpusSha256: f.corpus, work: f.work, runDir: f.runDir, ledgerPath: f.ledgerPath,
+})
+const snapshot = f => ['trace.md', 'secaudit-run.json', join('work', 'sast', 'report-data.json')]
+  .map(name => readFileSync(join(f.runDir, name), 'utf8'))
+{
+  const fixture = await makeRun()
+  const first = await publishRun(fixture)
+  const before = snapshot(fixture)
+  assert.deepEqual(await publishRun(fixture), first, 'a retry returns the original result')
+  assert.deepEqual(snapshot(fixture), before, 'a retry writes nothing')
+}
+// Interrupted between publishing and cleanup: finish the cleanup, keep the anchors.
+{
+  const fixture = await makeRun()
+  await publishRun(fixture)
+  const [, marker, report] = snapshot(fixture)
+  writeFileSync(join(fixture.runDir, 'secaudit-run.json'),
+    JSON.stringify({ ...JSON.parse(marker), state: 'published', cleanup: undefined }), 'utf8')
+  writeFileSync(join(fixture.work, 'leftover.py'), 'x = 1\n', 'utf8')
+  const resumed = await publishRun(fixture)
+  assert.equal(resumed.state, 'complete')
+  assert.ok(resumed.cleanup.removed.includes('leftover.py'))
+  assert.equal(snapshot(fixture)[2], report)
+}
+// A run that was never prepared is refused before anything is written.
+{
+  const fixture = await makeRun()
+  const markerPath = join(fixture.runDir, 'secaudit-run.json')
+  writeFileSync(markerPath, JSON.stringify({ ...JSON.parse(readFileSync(markerPath, 'utf8')), state: 'preparing' }), 'utf8')
+  await assert.rejects(publishRun(fixture), /illegal run state transition/)
+  assert.ok(!existsSync(join(fixture.runDir, 'trace.md')))
+}
+
+// --- A report that lost a finding is not publishable --------------------------
+{
+  const fixture = await makeRun()
+  const path = join(fixture.work, 'sast', 'report-data.json')
+  writeFileSync(path, JSON.stringify({ ...reportData, findings: reportData.findings.slice(1) }), 'utf8')
+  await assert.rejects(publishRun(fixture), /does not match the audit evidence[^]*src\/mode\.js:10/)
+  assert.ok(!existsSync(join(fixture.runDir, 'trace.md')))
+  assert.ok(existsSync(join(fixture.work, 'src')), 'the source copy is kept so the report can be fixed')
+}
+// The ledger is what says which hunters ran, so it has to say it.
+{
+  const fixture = await makeRun()
+  writeFileSync(fixture.ledgerPath, '{}', 'utf8')
+  await assert.rejects(publishRun(fixture), /ledger.*hunters/)
 }
 
 console.log('PASS artifact-publisher')
