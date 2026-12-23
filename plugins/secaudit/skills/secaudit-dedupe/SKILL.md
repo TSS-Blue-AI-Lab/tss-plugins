@@ -10,7 +10,7 @@ description: >-
 # Dedupe — one record per root cause
 
 ## Input
-- Every `sast/*-results.md` after Challenge has tagged them.
+- Every `sast/*-results.md` after Challenge has tagged them. These hold all you need; do not re-read the source.
 
 ## Method
 1. Collect only findings tagged `[DEFECT]`. Ignore NOT-A-DEFECT and UNSURE.

@@ -37,15 +37,13 @@ export const PREPARED = Object.freeze({
 // The smallest return value each labelled agent's caller actually consumes.
 function defaultReply(label) {
   if (label.startsWith('hunt:')) {
-    return { resultsFile: '/work/sast/' + label.slice('hunt:'.length).split(':')[0] + '-results.md' }
+    return { resultsFile: '/work/sast/' + label.slice('hunt:'.length).split(':')[0] + '-results.md', toChallenge: 0 }
   }
-  if (label === 'collect' || label === 'trace-collect') return { findings: [] }
-  if (label === 'reconcile-guard') return { residual: [] }
+  if (label.startsWith('challenge:')) return { problems: [] }
+  if (label === 'dedupe') return { problems: [], defects: [] }
   if (label === 'blindspot-sweeper') return { tasks: [] }
   if (label.startsWith('trace:batch')) return { verdicts: [] }
-  if (label === 'artifacts:assemble') return { reportData: '/work/sast/report-data.json' }
   if (label === 'artifacts:publish') return { confirmed: 0, refuted: 0, manualReview: 0 }
-  if (label === 'artifacts:verify') return { missing: [] }
   return 'done'
 }
 

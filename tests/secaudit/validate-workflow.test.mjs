@@ -38,7 +38,7 @@ for (const retired of ['Setup', 'Validate', 'Gapfill', 'Feedback', 'Report', 'Ha
 // carried-forward run metadata must be referenced by the workflow.
 for (const required of [
   'secaudit-generate-artifacts',
-  'report-data.json',
+  'assemble-report.mjs',
   'publish-artifacts.mjs',
   'traceBatch',
   'blindspotSweep',
@@ -86,13 +86,11 @@ assert.match(src, /JSON\.parse/, 'workflow parses a JSON-string args payload (ha
 //     report. Asserted BEHAVIOURALLY below: a `note()` with the same text satisfies a message
 //     regex, and a `// attempt <= 2` comment satisfies a retry-bound regex.
 
-// 14. Challenge groups findings by detector class → one challenger per class with findings.
-assert.match(src, /byClass/, 'Challenge groups findings by detector class')
 assert.ok(!/Math\.ceil\(\s*findings\.length\s*\/\s*maxAgents\s*\)/.test(src), 'Challenge no longer size-batches (per-detector now)')
 
 // 15. S2: single-agent artifact stages retried once then fail loud via robustAgent.
 assert.match(src, /async function robustAgent/, 'robustAgent wrapper present')
-assert.ok((src.match(/robustAgent\(/g) || []).length >= 6, 'robustAgent used for recon/collect/dedupe(x2)/trace(x2)/artifacts(x3)')
+assert.ok((src.match(/robustAgent\(/g) || []).length >= 5, 'robustAgent used for recon/sweep/dedupe/artifacts')
 
 // 16. Preparation moved into the run skill (deterministic runtime): the workflow consumes
 // prepared-run inputs instead of running collect-metrics.mjs, and is handshake-gated so
@@ -111,11 +109,10 @@ assert.ok(gateIdx > -1 && gateIdx < firstAgentIdx, 'handshake gate fires before 
 //     Asserted BEHAVIOURALLY below (a note() with this text would satisfy a source-text match).
 
 // 18. Trace is batched + parallel like Challenge (no single mega-agent over all DEFECTs), race-safe
-//     (read-only batches return verdicts; one merge agent writes), and fails loud.
+//     (read-only batches return verdicts; a script writes them), and fails loud.
 assert.match(src, /trace:batch/, 'Trace fans out per batch (not one agent over all DEFECTs)')
-assert.match(src, /trace-merge/, 'Trace uses a single merge writer to avoid concurrent deduped.md edits')
 assert.match(src, /Trace batch\(es\) failed after retry/, 'Trace batches fail loud on death')
-assert.ok((src.match(/traceDefects\(\)/g) || []).length >= 1, 'traceDefects invoked for the Trace stage')
+assert.ok((src.match(/traceDefects\(/g) || []).length >= 1, 'traceDefects invoked for the Trace stage')
 
 // 19. Re-hunt is append-only: prompt forbids rewriting existing sections and names a round number.
 // (backtick is optionally backslash-escaped: it sits inside a template literal, where a literal
@@ -126,11 +123,6 @@ assert.match(src, /do NOT rewrite|must not (modify|rewrite)/i, 're-hunt forbids 
 assert.match(src, /function huntRound\(\s*tasks\s*,\s*tag\s*,\s*roundNum/, 'huntRound gains a roundNum parameter')
 assert.match(src, /huntRound\(\s*null\s*,\s*''\s*,\s*1\s*\)/, 'first hunt passes roundNum=1')
 
-// 21. Reconcile guard: after Challenge, un-converted findings abort the run (fail-loud).
-assert.match(src, /reconcileGuard/, 'reconcile guard present')
-assert.match(src, /reached Dedupe un-converted|un-converted by Challenge/i, 'guard throws on un-converted findings')
-assert.match(src, /await reconcileGuard\(\)/, 'guard invoked from challengeNewFindings')
-
 // 22. Prefix-stable dispatch: the hunter prompt leads with the shared, class-independent
 //     preamble+architecture reference BEFORE any per-detector (${cls}) interpolation.
 const huntPrompt = src.slice(src.indexOf('const run = async cls =>'))
@@ -138,10 +130,6 @@ const firstShared = huntPrompt.indexOf('sast/architecture.md')
 const firstCls = huntPrompt.indexOf('${cls}')
 assert.ok(firstShared > -1 && firstCls > -1, 'hunter prompt references architecture.md and ${cls}')
 assert.ok(firstShared < firstCls, 'shared prefix (architecture.md ref) must precede the first ${cls} interpolation')
-
-// 23. Reconcile guard must run even when collect() reports zero new findings — asserted
-//     BEHAVIOURALLY below. Any early return, however spelled, is caught there; a text search for
-//     one literal spelling of the condition is not.
 
 // pluginRoot is a required prepared-run input: the workflow has no filesystem, shell, or
 // environment access, so it cannot discover the plugin root itself. Missing it would mean
@@ -336,27 +324,33 @@ for (const useless of [true, 'I could not find the skill', {}, { resultsFile: ''
 // B7. A dead Challenge batch aborts too: its findings would reach Dedupe un-annotated and drop
 // silently, since only DEFECT-tagged findings carry forward.
 {
-  const finding = { class: 'sqli', file: 'app/db.py', line: 12, title: 'concatenated query' }
-  const err = await runWorkflow({
-    reply: ({ label }) => {
-      if (label === 'collect') return { findings: [finding] }
-      if (label === 'challenge:sqli(1)') return null
-      return undefined
-    },
-  }).then(() => null, e => e)
-  assert.ok(err, 'an always-dead challenger must abort the run')
-  assert.match(err.message, /Challenger\(s\) failed after retry/, err.message)
-  assert.strictEqual(callsFor(err.calls, 'challenge:sqli(1)').length, 2,
-    'a dead challenger is retried exactly once (2 attempts)')
+  // Dead, or alive but leaving findings unjudged: both lose findings.
+  for (const answer of [null, 'done', {}, { problems: ['sqli-results.md: finding was not challenged'] }]) {
+    const err = await runWorkflow({
+      reply: ({ label }) => {
+        if (label === 'hunt:sqli') return { resultsFile: '/work/sast/sqli-results.md', toChallenge: 1 }
+        if (label === 'challenge:sqli(1)') return answer
+        return undefined
+      },
+    }).then(() => null, e => e)
+    assert.ok(err, 'an always-dead challenger must abort the run')
+    assert.match(err.message, /Challenger\(s\) failed after retry/, err.message)
+    assert.strictEqual(callsFor(err.calls, 'challenge:sqli(1)').length, 2,
+      'a dead challenger is retried exactly once (2 attempts)')
+    assert.strictEqual(callsFor(err.calls, 'dedupe').length, 0)
+  }
 }
 
-// B8. The reconcile guard runs UNCONDITIONALLY — including when collect() reports zero findings,
-// which is exactly the case an early return would skip (and collect() under-reporting is one of
-// the two failures the guard exists to catch).
-for (const findings of [[], [{ class: 'sqli', file: 'a.py', line: 1, title: 't' }]]) {
-  const { calls } = await runWorkflow({ reply: ({ label }) => (label === 'collect' ? { findings } : undefined) })
-  assert.strictEqual(callsFor(calls, 'reconcile-guard').length, 1,
-    `reconcile guard must run for a ${findings.length}-finding Challenge round`)
+// B8. Only hunters with findings get a challenger, and a hunter that does not say how many it found
+// has not finished: reading that as 0 would skip its challenger.
+{
+  const { calls } = await runWorkflow({ reply: ({ label }) => (
+    label === 'hunt:xss' ? { resultsFile: '/work/sast/xss-results.md', toChallenge: 3 } : undefined) })
+  assert.deepStrictEqual(calls.map(c => c.label).filter(l => l.startsWith('challenge:')), ['challenge:xss(3)'])
+  for (const toChallenge of [undefined, null, '3', -1]) {
+    await assert.rejects(runWorkflow({ reply: ({ label }) => (
+      label === 'hunt:xss' ? { resultsFile: '/work/sast/xss-results.md', toChallenge } : undefined) }), /still failed after retry/)
+  }
 }
 
 // B9. The launchToken gate. A full audit fans out many agents and costs real money, so the
@@ -378,34 +372,26 @@ for (const bad of [undefined, null, '', '   ', 'nope', 'secaudit', 42, true, {}]
   )
 }
 
-// B10. The deliverables post-condition. `publish` reporting success is not evidence the files
-// exist; verify-artifacts re-checks them on disk and the workflow must abort when any is missing.
-// Same dead-block problem as B9: the old assertion matched the message inside the `if`.
-{
-  const err = await runWorkflow({
-    reply: ({ label }) => (label === 'artifacts:verify' ? { missing: ['trace.md', 'work/sast/report-data.json'] } : undefined),
-  }).then(() => null, e => e)
-  assert.ok(err, 'a run whose deliverables are missing must not report success')
-  assert.match(err.message, /trace\.md, work\/sast\/report-data\.json/, err.message)
-  // And the happy path still completes, so the assertion above is not just "always throws".
-  const { result } = await runWorkflow()
-  assert.ok(result.runDir, 'a run with all deliverables present completes')
+// B10. Dedupe is where a finding can vanish. Problems abort the run, and so does a reply that does
+// not say: reading it as "nothing was lost" would be a false all-clear.
+for (const [reply, expected] of [
+  [{ problems: ['[DEFECT] sqli a.py:1 is missing from deduped.md'], defects: [] }, /a\.py:1 is missing/],
+  ...['done', 42, true, {}, [], { problems: [] }, { problems: 'none', defects: [] },
+    { problems: [], defects: [{ id: 'x' }] }, { problems: [], defects: [{ id: 'T1' }, { id: 'T1' }] },
+  ].map(garbage => [garbage, /Dedupe returned no usable/]),
+]) {
+  const err = await runWorkflow({ reply: ({ label }) => (label === 'dedupe' ? reply : undefined) }).then(() => null, e => e)
+  assert.ok(err, `a dedupe reply of ${JSON.stringify(reply)} must abort`)
+  assert.match(err.message, expected)
+  assert.ok(!err.calls.some(c => c.label === 'artifacts:publish'))
 }
 
-// B11. The reconcile guard's reply must be SHAPED, not merely truthy. `r?.residual || []` let a
-// non-conforming reply read as "0 residual", and the run then recorded that every finding
-// converted — a false all-clear at the one site whose backstop justifies trusting truthiness
-// elsewhere in the pipeline.
-for (const garbage of ['done', 42, true, {}, { residual: 'none' }, { residual: {} }, []]) {
-  const err = await runWorkflow({
-    reply: ({ label }) => (label === 'reconcile-guard' ? garbage : undefined),
-  }).then(() => null, e => e)
-  assert.ok(err, `a reconcile-guard reply of ${JSON.stringify(garbage)} must abort, not read as 0 residual`)
-  assert.match(err.message, /reconcile-guard returned no usable/, err.message)
-  assert.ok(
-    !err.notes.some(n => /all findings converted/.test(n)),
-    'the run must never record that every finding converted on an unusable guard reply',
-  )
+// B11. Nobody grades their own work: the launcher checks the files itself before it reports success.
+{
+  const launcher = readFileSync(join(root, 'skills/run/SKILL.md'), 'utf8')
+  const report = launcher.slice(launcher.indexOf('## Step 4'))
+  assert.ok(report.indexOf('verify-artifacts.mjs') !== -1)
+  assert.ok(report.indexOf('verify-artifacts.mjs') < report.indexOf('sync.mjs'), 'checked before the board is updated')
 }
 
 console.log('PASS validate-workflow behavioural checks')

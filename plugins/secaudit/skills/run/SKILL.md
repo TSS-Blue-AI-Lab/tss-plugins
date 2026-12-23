@@ -71,9 +71,9 @@ in Step 2 before Step 3 writes anything.
 `Repo: <sourceLines> source LOC, ~<estimatedSourceTokens> source tokens`.
 
 **Estimate the full-scan token cost and tell the user.** Rough, tunable heuristic:
-- `FIXED ≈ 150k` tokens — Recon + Dedupe + Trace + Generate Artifacts overhead.
-- `PER_HUNTER ≈ 40k + coverage.estimatedSourceTokens` — each hunter reads its skill + the relevant slices of source.
-- `est ≈ FIXED + nHunters × (40k + estimatedSourceTokens)`; the blindspot sweep adds up to the hunt+challenge portion again, less when few hunters left gaps.
+- `FIXED ≈ 250k` tokens — Recon, Dedupe, Trace, Generate Artifacts and this conversation.
+- `PER_HUNTER ≈ 100k + coverage.estimatedSourceTokens` — one hunter and its challenger, each reading its skill and the relevant source.
+- `est ≈ FIXED + nHunters × (100k + estimatedSourceTokens)`; the blindspot sweep adds up to the hunt+challenge portion again, less when few hunters left gaps.
 
 Print an order-of-magnitude line, e.g. `Est. full scan (N hunters, blindspot sweep off):
 ~XXXk–YYYk tokens. Fewer hunters = proportionally fewer tokens — trim the list below to
@@ -230,13 +230,18 @@ stop and re-launch with the correct `hunters:` array.
 
 ## Step 4 — report back
 
-First bring the issues board up to date, so the message below can say what changed:
+First check that the report is really on disk, because an agent can report a success the script
+never achieved. Then bring the issues board up to date, so the message below can say what changed:
 
 ```
+node "<PLUGIN_ROOT>/skills/secaudit-generate-artifacts/scripts/verify-artifacts.mjs" --run-dir "<runDir>"
 node "<PLUGIN_ROOT>/skills/issues/scripts/sync.mjs" --project "<projectRoot>"
 ```
 
-Then send ONE final message in this shape. The reader may never have used secaudit: use these
+If the first command exits non-zero, the audit failed: name the `missing` files, send no result
+table, and stop.
+
+Otherwise send ONE final message in this shape. The reader may never have used secaudit: use these
 words, and do not print field names or verdict codes. Opening the board is their next step, so its
 command stays directly under the headline, on its own line, with the real path filled in. In
 Codex the command is `$secaudit:issues "<projectRoot>"`.

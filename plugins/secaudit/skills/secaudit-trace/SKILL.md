@@ -32,8 +32,10 @@ into consumer repositories is a later upgrade.)
 - **NEEDS-PROOF** — plausibly reachable but unprovable from code alone; name the exact
   dynamic test that would settle it (e.g. `POST /orders with id=1 OR 1=1`).
 
-## Output — annotate `sast/deduped.md` in place
-Add one line per record:
+## Output — return the verdicts, edit no file
+Exactly one verdict per record, by the id you were given, with the evidence on one line:
 
-    ### [DEFECT] SQL injection in OrderRepo.GetById (Data/OrderRepo.cs:42)
-    **Trace:** REACHABLE — GET /api/orders/{id} → OrderService.Get → GetById (id unsanitized)
+    T1  REACHABLE — GET /api/orders/{id} → OrderService.Get → GetById (id unsanitized)
+
+`assemble-report.mjs` writes them into `sast/deduped.md`. Several Trace agents run at once, and
+parallel edits would overwrite each other.
