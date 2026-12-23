@@ -70,7 +70,7 @@ browser in `format.js`. The stylesheet is written new.
   `ALL_HUNTERS` order. A missing or broken file throws with the hunter's name.
 
 - [ ] **Step 1: Copy** the 14 existing `about.json` files and `hunter-about.test.mjs` from the main checkout
-  (`/Users/daniel.mezei/Documents/Projects/tss-plugins`, uncommitted there). Copy only; leave the originals.
+  (uncommitted there). Copy only; leave the originals.
 - [ ] **Step 2: Extend the test**
 
 ```js
