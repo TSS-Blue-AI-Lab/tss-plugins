@@ -76,7 +76,7 @@ in Step 2 before Step 3 writes anything.
 - `est ≈ FIXED + nHunters × (100k + estimatedSourceTokens)`; the blindspot sweep adds up to the hunt+challenge portion again, less when few hunters left gaps.
 
 Print an order-of-magnitude line, e.g. `Est. full scan (N hunters, blindspot sweep off):
-~XXXk–YYYk tokens. Fewer hunters = proportionally fewer tokens — trim the list below to
+~XXXk–YYYk tokens. Each hunter you leave out saves about ~YYk — trim the list below to
 cut cost.` Keep it a bracket, not false precision.
 
 **Map `extensions` + `manifests` to a RECOMMENDED subset** of these 14 classes:
