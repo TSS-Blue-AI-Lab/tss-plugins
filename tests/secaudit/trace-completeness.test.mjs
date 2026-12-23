@@ -28,6 +28,20 @@ const traceCalls = calls => calls.filter(c => c.label.startsWith('trace:batch'))
   const report = calls.find(c => c.label === 'artifacts:publish').prompt
   for (const f of findings) assert.ok(report.includes(f.title) && report.includes('path for ' + f.id))
 }
+// Every part Trace returned reaches the agent that writes verdicts.json.
+{
+  const parts = { path: [{ step: 'GET /x', at: 'a.py:1' }], condition: 'signed in', verdict: 'NEEDS-PROOF', dynamicTest: 'send it' }
+  const { calls } = await run(ids => ({ verdicts: ids.map(id => ({ ...verdict(id), ...parts })) }))
+  assert.equal(traceCalls(calls).length, 1)
+  // The path stands before the verdict, so the agent traces first and judges after.
+  const item = traceCalls(calls)[0].schema.properties.verdicts.items
+  assert.deepEqual(Object.keys(item.properties), ['id', 'path', 'condition', 'verdict', 'evidence', 'dynamicTest'])
+  assert.deepEqual(item.required, ['id', 'verdict', 'evidence'])
+  const report = calls.find(c => c.label === 'artifacts:publish').prompt
+  for (const part of [JSON.stringify(parts.path), '"condition":"signed in"', '"dynamicTest":"send it"']) {
+    assert.ok(report.includes(part), part)
+  }
+}
 // Partial answer: only the missing findings are traced again.
 {
   let attempt = 0
@@ -41,6 +55,7 @@ for (const [name, reply] of Object.entries({
   dead: () => null,
   duplicate: ids => ({ verdicts: [...ids.map(verdict), { ...verdict(ids[0]), verdict: 'UNREACHABLE' }] }),
   unknown: ids => ({ verdicts: ids.map(id => verdict('X' + id)) }),
+  noTest: ids => ({ verdicts: ids.map(id => ({ ...verdict(id), verdict: 'NEEDS-PROOF' })) }),
   blank: ids => ({ verdicts: ids.map(id => ({ ...verdict(id), evidence: ' ' })) }),
 })) {
   const err = await run(reply).then(() => null, e => e)

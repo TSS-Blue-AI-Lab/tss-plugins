@@ -33,11 +33,10 @@ You supply the judgement; a script copies everything else from the evidence. Nev
 
    | Field | Value |
    |---|---|
-   | `id`, `verdict`, `evidence` | The Trace answer for that record, unchanged |
+   | `id`, `path`, `condition`, `verdict`, `evidence`, `dynamicTest` | The Trace answer for that record, unchanged. Leave out what Trace left out |
    | `severity` | From the table below. Leave it out for `UNREACHABLE` |
-   | `impact` | Who can attack and what they get. Leave it out for `UNREACHABLE` |
-   | `remediation` | The change that fixes the root cause. Leave it out for `UNREACHABLE` |
-   | `dynamicTest` | Only for `NEEDS-PROOF`: the exact test that settles it |
+   | `impact` | One or two sentences. Start with who can attack and what they get. Leave it out for `UNREACHABLE` |
+   | `remediation` | One or two sentences. Start with the action that fixes the root cause. Leave it out for `UNREACHABLE` |
 
    With no DEFECT records, write `[]`.
 2. Build the report:
@@ -46,7 +45,8 @@ You supply the judgement; a script copies everything else from the evidence. Nev
      --run-dir "<runDir>" --hunters <comma-separated classes that ran>
    ```
    It writes the Trace lines into `deduped.md`, builds and validates `report-data.json`, and checks
-   that no finding was lost. Correct `verdicts.json` and run it again until `problems` is empty. If
+   that no finding was lost. Correct `verdicts.json` and run it again until `problems` is empty.
+   `warnings` never block: do not change an answer to remove one. If
    the evidence itself is incomplete, stop and report that; never fill a gap with an invented verdict.
 
 ## Severity
@@ -59,7 +59,7 @@ Every Confirmed and `runtime-proof` finding needs one. Pick the first row whose 
 | **Medium** | Real but limited harm: a small or less sensitive set of data, one victim at a time who must be tricked into acting, or a serious result that needs a privileged account or an unusual setup. |
 | **Low** | Little direct harm alone: minor information exposure, or a weakness that matters only combined with another. |
 
-- Judge from the Challenge reason, the Trace path and the code, never from the attack class. One
+- Judge from the Challenge reason, the Trace answer with its `condition`, and the code, never from the attack class. One
   class can be any severity.
 - Use protections the evidence shows. Do not assume a gateway or firewall that nobody saw.
 - For `runtime-proof`, rate the result if the test succeeds. The open question is already shown by

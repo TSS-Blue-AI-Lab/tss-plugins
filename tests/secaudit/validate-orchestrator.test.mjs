@@ -42,6 +42,11 @@ assert.match(book, /retried ONCE|retry once/i, 'single-retry bound stated')
 assert.match(book, /single replay|do not replay more than once/i, 'blindspot sweep is a single replay')
 assert.match(book, /off by default/i, 'blindspot sweep is off by default')
 assert.match(book, /default 5 per subagent/, 'trace batching default stated')
+// Codex has no workflow to ask for these, so the runbook must name every part of a Trace answer.
+const traceStep = book.split('\n').find(line => line.startsWith('6. **Trace'))
+for (const field of ['path', 'condition', 'verdict', 'evidence', 'dynamicTest']) {
+  assert.ok(traceStep.includes('`' + field + '`'), 'the Trace step names ' + field)
+}
 assert.match(book, /one Challenger per Hunter/i, 'challenge fan-out is 1:1 per hunter')
 assert.match(book, /corpus not pristine/, 'publication fails closed when the target changed')
 assert.match(book, /verify-artifacts\.mjs/, 'independent deliverables verification is part of the runbook')
