@@ -73,7 +73,7 @@ in Step 2 before Step 3 writes anything.
 **Estimate the full-scan token cost and tell the user.** Rough, tunable heuristic:
 - `FIXED ≈ 150k` tokens — Recon + Dedupe + Trace + Generate Artifacts overhead.
 - `PER_HUNTER ≈ 40k + coverage.estimatedSourceTokens` — each hunter reads its skill + the relevant slices of source.
-- `est ≈ FIXED + nHunters × (40k + estimatedSourceTokens)`; the blindspot sweep roughly **doubles** the hunt+challenge portion.
+- `est ≈ FIXED + nHunters × (40k + estimatedSourceTokens)`; the blindspot sweep adds up to the hunt+challenge portion again, less when few hunters left gaps.
 
 Print an order-of-magnitude line, e.g. `Est. full scan (N hunters, blindspot sweep off):
 ~XXXk–YYYk tokens. Fewer hunters = proportionally fewer tokens — trim the list below to
@@ -90,7 +90,7 @@ surface and say why.
 
 Also form a blindspot-sweep RECOMMENDATION: small/simple repo (few files, one service) →
 recommend the blindspot sweep OFF; large or high-surface repo → recommend it ON. The
-blindspot sweep adds one more full hunt+challenge round targeting what the first round missed.
+blindspot sweep adds one more hunt+challenge round, with only the hunters that left gaps.
 
 ## Step 2 — ask the user (AskUserQuestion)
 
@@ -131,6 +131,11 @@ Ask these in one AskUserQuestion call — the target question only when Step 1 r
 1. **Hunters** (multiSelect). Question text MUST include:
    - The full valid class list verbatim: `businesslogic, fileupload, graphql, hardcodedsecrets,
      idor, jwt, missingauth, pathtraversal, rce, sqli, ssrf, ssti, xss, xxe`.
+   - The same classes by plain name, so nobody has to know the codes: business logic flaws,
+     unsafe file upload, GraphQL injection, hardcoded secrets, access to other users' records
+     (IDOR), JWT mistakes, missing login or permission checks, path traversal, remote code
+     execution, SQL injection, server-side request forgery, template injection, cross-site
+     scripting, XML external entities.
    - Your Step-1 recommended subset and one-line why, plus the est-token line from Step 1.
    - A note: "Tick the presets below, or choose Other to type a custom space/comma-separated list
      from the classes above."
@@ -225,37 +230,51 @@ stop and re-launch with the correct `hunters:` array.
 
 ## Step 4 — report back
 
-When the workflow finishes, report to the user: counts of CONFIRMED / REFUTED / MANUAL REVIEW,
-the top 3 CONFIRMED findings, and the paths to `<runDir>/trace.md` and
-`<runDir>/work/sast/report-data.json`. No report is rendered — the findings are read in the
-`secaudit:issues` dashboard. The copied source is removed automatically on a successful
-publish; `<runDir>/work/sast/` keeps the stage evidence. If the run reports state
-`cleanup-incomplete`, say so plainly and name the leftover entries — that run still holds a
-copy of the audited tree, including its `.env`. Never claim the codebase is "secure."
-
-Then bring the persistent board up to date and report what this run actually changed:
+First bring the issues board up to date, so the message below can say what changed:
 
 ```
 node "<PLUGIN_ROOT>/skills/issues/scripts/sync.mjs" --project "<projectRoot>"
 ```
 
-Report its seven summary numbers verbatim — `new`, `repeat`, `reopened`, `suppressed`,
-`ambiguous`, `refuted`, `unrefuted` — under these rules:
+Then send ONE final message in this shape. The reader may never have used secaudit: use these
+words, and do not print field names or verdict codes. Opening the board is their next step, so its
+command stays directly under the headline, on its own line, with the real path filled in. In
+Codex the command is `$secaudit:issues "<projectRoot>"`.
 
-- A `repeat` is a finding the board already knows about. Never describe it as new.
-- `suppressed` counts observations matching an issue a human already marked a false positive.
-  They stay archived and are not raised again.
-- `reopened` counts issues a human had marked done that this run found again.
-- `ambiguous` counts observations whose cross-run identity could not be established with
-  confidence; they need an explicit human merge decision on the board.
-- `refuted` counts findings this run reported that the audit itself refuted — Challenge said
-  `NOT-A-DEFECT`, or Trace said `UNREACHABLE`. They go straight to the board's archive on the
-  audit's own verdict and are never anyone's triage work.
-- `unrefuted` counts issues an earlier run had refuted that this run observed without refuting.
-  They are back in the inbox and do need triage.
-- Name every `unavailable` run and its reason rather than omitting it.
+```
+## Audit finished: <confirmed> confirmed, <manualReview> need your check
 
-Open the board with `secaudit:issues` to triage.
+**Open the issues board to review them:**
+
+    /secaudit:issues "<projectRoot>"
+
+| Result | Count | What it means |
+|---|---|---|
+| Confirmed | <confirmed> | The audit found a real flaw that an attacker can reach |
+| Needs a test | <needsRuntimeTest> | A real flaw, but only running the app can show whether an attacker can reach it |
+| Unsure | <undecided> | The audit could not decide whether this is a flaw; a person must |
+| Refuted | <refuted> | The audit checked it and ruled it out; nothing to do |
+| Dismissed earlier | <dismissed> | Someone already marked it a false positive |
+
+**Look at these first**
+<up to 3 Confirmed findings from report-data.json, worst severity first: severity, title, path:line>
+
+**Changes on the board**
+<each line of `changes` from sync, word for word>
+
+Audited: <scope, or "the whole target">, for <hunters that ran, by plain name>.
+Details: <runDir>/trace.md (what ran) and <runDir>/work/sast/report-data.json (all findings).
+```
+
+- The counts come from the workflow result (in Codex, from the line publish printed). Leave out
+  rows whose count is 0. The table covers this run; the board covers every run, so the numbers can
+  differ. When `sync` imported older runs too, say that its lines include them.
+- If nothing was confirmed and nothing needs a check, say that this audit found nothing in what it
+  covered. Never claim the codebase is "secure."
+- If `state` is `cleanup-incomplete`, put a warning above the table: this run still holds a copy of
+  the audited source, possibly including `.env` secrets. List every entry of `cleanup.remaining`
+  except `sast`, under `<runDir>/work/`, to delete by hand.
+- Name every run in `unavailable` and its reason.
 
 **Fallback (no Workflow engine, e.g. Codex):** follow
 `<PLUGIN_ROOT>/skills/secaudit-orchestrator/SKILL.md` stage-by-stage instead.

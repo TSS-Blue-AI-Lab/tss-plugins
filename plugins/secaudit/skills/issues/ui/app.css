@@ -1,8 +1,8 @@
-/* The secaudit Workbench stylesheet.
+/* The issues board stylesheet.
 
-   Every value here is copied from the approved prototype, output/secaudit-workbench.html —
+   Every value here is copied from the approved prototype —
    that file is the visual authority. The two things dropped from it are the `fieldnotes`
-   theme (a dead branch: Workbench is the selected design) and the embedded base64 fonts,
+   theme (a dead branch: this is the selected design) and the embedded base64 fonts,
    which now ship as files under ./fonts/ so the page renders with no network at all.
    The five approved measurements are named at the top so drift is visible in a diff. */
 

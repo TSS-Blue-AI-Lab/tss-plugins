@@ -87,4 +87,14 @@ for (const needle of [
 assert.ok(!/stage(d)? a copy|copy the repo/i.test(cmd),
   'run/SKILL.md must not advise hand-staging a copy; --scope replaces it')
 
+// The final message: opening the board is the next step, so its command comes before the details,
+// and Codex must be sent to the same template.
+const final = cmd.slice(cmd.indexOf('## Step 4'))
+const boardAt = final.indexOf('/secaudit:issues "<projectRoot>"')
+assert.ok(boardAt !== -1, 'the final message gives the full command that opens the issues board')
+assert.ok(boardAt < final.indexOf('| Result |'), 'the board command comes before the result table')
+assert.ok(boardAt < final.indexOf('trace.md'), 'the board command comes before the file paths')
+assert.match(rb.slice(rb.indexOf('## After the run')), /Step 4[\s\S]*run\/SKILL\.md/,
+  'the Codex runbook uses the same final message')
+
 console.log('PASS validate-launcher checks')

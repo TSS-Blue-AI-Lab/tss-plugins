@@ -22,8 +22,10 @@ const METHODLIKE = /^\s*(?:@\w+\s*)*(?:public|private|protected|internal|static|
 
 const DECL_PATTERNS = new Map([
   ['.py', [/^\s*(?:async\s+)?(?:def|class)\s+([A-Za-z_]\w*)/]],
-  ['.js', JS_PATTERNS],
-  ['.ts', JS_PATTERNS],
+  ...['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts'].map(ext => [ext, JS_PATTERNS]),
+  ['.php', [/^\s*(?:(?:public|private|protected|static|final|abstract)\s+)*function\s+&?([A-Za-z_]\w*)/i, CLASSLIKE]],
+  ['.rb', [/^\s*(?:def\s+(?:self\.)?|class\s+|module\s+)([A-Za-z_]\w*[?!]?)/]],
+  ['.rs', [/^\s*(?:pub(?:\([^)]*\))?\s+)?(?:(?:async|const|unsafe)\s+)*fn\s+([A-Za-z_]\w*)/]],
   ['.go', [/^\s*func\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)/]],
   ['.java', [METHODLIKE, CLASSLIKE]],
   ['.kt', [METHODLIKE, CLASSLIKE]],

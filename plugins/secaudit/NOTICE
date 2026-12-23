@@ -39,17 +39,17 @@ SOFTWARE.
 Trademarks
 ----------
 
-"Project Glasswing" is a Cloudflare project name, used here only to identify the published
-vulnerability-discovery methodology this pipeline implements. secaudit is not affiliated
-with, endorsed by, or sponsored by Cloudflare, Inc. Claude and Claude Code are trademarks
-of Anthropic, PBC; Codex is a trademark of OpenAI. Use of these names is descriptive and
+"Project Glasswing" is an Anthropic initiative. It is named here only because Cloudflare's post
+"Project Glasswing: what Mythos showed us" describes the vulnerability-discovery harness this
+pipeline is based on. secaudit is not affiliated with, endorsed by, or sponsored by Cloudflare,
+Inc. or Anthropic, PBC. Claude and Claude Code are trademarks of Anthropic, PBC; Codex is a trademark of OpenAI. Use of these names is descriptive and
 implies no endorsement.
 
 
 IBM Plex Sans and IBM Plex Mono
 -------------------------------
 
-The dashboard under skills/issues/ui/ bundles the IBM Plex Sans and IBM Plex Mono webfonts
+The issues board under skills/issues/ui/ bundles the IBM Plex Sans and IBM Plex Mono webfonts
 (https://github.com/IBM/plex) so the page renders with no network access. They are licensed
 under the SIL Open Font License 1.1; the upstream licence text ships alongside the font files
 at skills/issues/ui/fonts/LICENSE.txt.

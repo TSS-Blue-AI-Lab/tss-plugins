@@ -87,7 +87,7 @@ assert.strictEqual(prep3.runDir, outDir)
 assert.ok(existsSync(join(outDir, 'work', 'a.go')))
 // Nothing of the RUN lands in the target: no run directory, no work tree, no source touched.
 // The one thing that does is the catalog index — an externally placed run is not rediscoverable
-// by walking the filesystem, so the project has to record that it exists or the dashboard never
+// by walking the filesystem, so the project has to record that it exists or the issues board never
 // learns about it. `.secaudit/` is excluded from the corpus, so the audited source is unchanged.
 assert.ok(!existsSync(join(cleanTarget, '.secaudit', 'runs')),
   'explicit external output must place no run directory in the target')

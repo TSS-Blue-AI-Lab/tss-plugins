@@ -44,7 +44,7 @@ for (const required of [
   'blindspotSweep',
   'hunters',
 ]) assert.match(src, new RegExp(required), `workflow must reference '${required}'`)
-// The rendered report is retired: the dashboard is the human view. Asserted gone so a
+// The rendered report is retired: the issues board is the human view. Asserted gone so a
 // reintroduced render stage fails the suite rather than quietly coming back.
 assert.ok(!/render-report|artifacts:render/.test(src), 'workflow must not run a report renderer')
 
@@ -68,7 +68,6 @@ assert.strictEqual((src.match(/if\s*\(\s*blindspotSweep\s*\)/g) || []).length, 1
 assert.match(src, /secaudit-blindspot-sweep/)
 assert.match(src, /blindspot-tasks\.md/)
 assert.match(src, /huntRound\([^)]*':blindspot'[^)]*2\)/)
-assert.match(src, /if\s*\(\s*sweep\.hasTasks\s*\)/)
 assert.strictEqual((src.match(/huntRound\([^)]*':blindspot'/g) || []).length, 1)
 assert.ok(!/secaudit-feedback|feedback-tasks|phase\(\s*['"]Feedback/.test(src))
 
@@ -124,7 +123,7 @@ assert.ok((src.match(/traceDefects\(\)/g) || []).length >= 1, 'traceDefects invo
 assert.match(src, /append ONE new \\?`## Round \$\{roundNum\}\\?`|append a new \\?`## Round/i, 'scoped re-hunt appends a new Round section')
 assert.match(src, /do NOT rewrite|must not (modify|rewrite)/i, 're-hunt forbids rewriting existing sections')
 // 20. huntRound takes a roundNum and the first hunt passes 1.
-assert.match(src, /function huntRound\(\s*scope\s*,\s*tag\s*,\s*roundNum/, 'huntRound gains a roundNum parameter')
+assert.match(src, /function huntRound\(\s*tasks\s*,\s*tag\s*,\s*roundNum/, 'huntRound gains a roundNum parameter')
 assert.match(src, /huntRound\(\s*null\s*,\s*''\s*,\s*1\s*\)/, 'first hunt passes roundNum=1')
 
 // 21. Reconcile guard: after Challenge, un-converted findings abort the run (fail-loud).
@@ -188,6 +187,17 @@ const ALL = [
   assert.match(promptFor(calls, 'recon:map'), /\/plugin\/skills\/sast-analysis\/SKILL\.md/,
     'agent prompts resolve skills under the passed-in pluginRoot')
   assert.match(promptFor(calls, 'hunt:sqli'), /\/plugin\/skills\/sast-hunter-sqli\/SKILL\.md/)
+}
+
+// B0b. The launcher's final message needs everything publish printed. A dropped `state` would hide
+// a leftover copy of the audited source, secrets included.
+{
+  const published = { confirmed: 1, refuted: 2, manualReview: 3, needsRuntimeTest: 2, undecided: 1,
+    dismissed: 4, state: 'cleanup-incomplete', cleanup: { remaining: ['.env', 'sast'] } }
+  const { result } = await runWorkflow({
+    reply: ({ label }) => (label === 'artifacts:publish' ? published : undefined),
+  })
+  for (const [key, value] of Object.entries(published)) assert.deepStrictEqual(result[key], value, key)
 }
 
 // B1. Every prepared-run input is validated for SHAPE, not just presence: '' and a wrong type are

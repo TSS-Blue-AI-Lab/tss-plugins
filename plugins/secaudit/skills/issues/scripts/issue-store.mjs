@@ -19,7 +19,7 @@ export function emptyStore() {
   return { storeVersion: STORE_VERSION, revision: 0, issues: [], importedRuns: [] }
 }
 
-// From the mockup (output/secaudit-workbench.html:318,323). Note the asymmetry, and that it is
+// From the mockup. Note the asymmetry, and that it is
 // deliberate: a HUMAN who reopens a done issue is re-triaging it, so it goes back to the inbox.
 // The AUDIT reopening a done issue (attach(), below) lands it in confirmed instead, because a
 // human already confirmed that finding once and that decision is not discarded.

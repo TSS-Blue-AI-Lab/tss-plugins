@@ -3,7 +3,7 @@
 // run directory and prunes the scratch work tree, but ONLY after re-verifying the
 // source corpus hasn't changed since the audit ran. This is the security-critical
 // gate: a non-pristine corpus must never cause a partial publish or a prune.
-// The human view is the Workbench dashboard, which reads work/sast/report-data.json; no
+// The human view is the issues board, which reads work/sast/report-data.json; no
 // rendered report is produced.
 import { readdir, readFile, writeFile, rename, rm, stat, realpath } from 'node:fs/promises'
 import { join, sep, resolve } from 'node:path'

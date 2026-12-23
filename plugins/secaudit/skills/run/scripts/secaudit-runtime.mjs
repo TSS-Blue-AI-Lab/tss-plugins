@@ -102,7 +102,7 @@ export async function inspect(options) {
   const target = await resolveTarget(options.target, process.cwd())
   const { artifactRoot, artifactRootSource } = await resolveArtifactRoot(target, process.cwd())
   const { files, internalSymlinks, externalSymlinks, excludedDirsHit, excludedRunDirs, scope,
-    scopeMisses } = await enumerateSource(target, { scope: options.scope ?? [] })
+    scopeMisses, undecidedDirs } = await enumerateSource(target, { scope: options.scope ?? [] })
   const coverage = await measureSource(target, files)
   const extensions = {}
   for (const rel of files) {
@@ -123,6 +123,11 @@ export async function inspect(options) {
           + 'standing in — this is what keeps a staged-copy audit out of the copy'
         : 'the target sits inside that repository')
       + '); pass --output to place them somewhere else')
+  }
+  if (undecidedDirs.length > 0) {
+    warnings.push('NOT AUDITED: ' + undecidedDirs.join(', ') + ' — Git cannot show whether these '
+      + 'hold source or build output (no Git record here, or a nested repository). If they hold '
+      + 'source, audit a Git checkout, or audit each folder as its own target')
   }
   if (scopeMisses.length > 0) {
     warnings.push('scope entries matched nothing under the target: ' + scopeMisses.join(', ')
@@ -259,7 +264,7 @@ export async function prepare(options) {
     skippedExternalSymlinks: externalSymlinks,
   })
   // A default run lives under <projectRoot>/.secaudit/runs and is rediscoverable by walking the
-  // filesystem. An explicitly placed one is not — if it is not indexed now, the dashboard will
+  // filesystem. An explicitly placed one is not — if it is not indexed now, the issues board will
   // never learn it existed.
   if (!isDefaultRunDir) {
     const { registerRun } = await import('../../issues/scripts/run-catalog.mjs')

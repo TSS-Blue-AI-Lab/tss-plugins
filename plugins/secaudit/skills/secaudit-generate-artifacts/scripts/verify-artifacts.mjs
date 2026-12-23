@@ -10,7 +10,7 @@ import { join, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 // The deliverables a completed run must leave behind: provenance in the run directory, and the
-// structured findings the dashboard reads. Checked by a process with no stake in publish having
+// structured findings the issues board reads. Checked by a process with no stake in publish having
 // succeeded.
 export const ARTIFACT_FILES = {
   traceMd: 'trace.md',

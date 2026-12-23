@@ -1,14 +1,14 @@
 ---
 name: issues
 description: >-
-  Open the secaudit Workbench: sync the persistent issue board with every
-  discoverable run in this project, then serve it locally so triage decisions
-  (confirm, done, false positive) persist across audits and restarts.
+  Open the secaudit issues board: update it with every audit run found in this
+  project, then serve it locally. Decisions made there (confirm, done, false
+  positive) are kept across audits and restarts.
 disable-model-invocation: true
 argument-hint: "[project-path]"
 ---
 
-# secaudit:issues — open the Workbench
+# secaudit:issues — open the issues board
 
 ## Step 0 — preflight Node
 
@@ -33,10 +33,8 @@ before doing anything else.
 node "<PLUGIN_ROOT>/skills/issues/scripts/sync.mjs" --project "<project>"
 ```
 
-Report `summary` verbatim: `new`, `repeat`, `reopened`, `suppressed`, `ambiguous`, `refuted`,
-`unrefuted`. A `repeat` is not a new finding. A `refuted` went straight to the archive on the
-audit's own verdict and was never in anyone's inbox. An `unrefuted` is a finding a later run
-stopped refuting, so it is now awaiting triage. Name every `unavailable` run and its reason.
+Show each line of `changes` word for word; `summary` holds the same counts for scripts. Name every
+`unavailable` run and its reason.
 
 ## Step 3 — serve
 
@@ -44,7 +42,8 @@ stopped refuting, so it is now awaiting triage. Name every `unavailable` run and
 node "<PLUGIN_ROOT>/skills/issues/scripts/server.mjs" --project "<project>"
 ```
 
-It prints `{"url":"http://127.0.0.1:<port>"}`. Give the user the URL. The server binds to
+It prints `{"url":"http://127.0.0.1:<port>"}`. Put that URL on its own line at the top of your reply.
+The server binds to
 loopback only and serves one project. Tell the user to stop it with Ctrl-C when finished.
 
 ## What the board does and does not do
