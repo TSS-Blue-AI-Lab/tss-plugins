@@ -48,7 +48,7 @@ Match what the user is actually stuck on:
 - *"I don't really know what just got built"* → `quiz-me`
 - *"that session was painful, so stop it happening again"* → `retro`
 
-Starting cold, the natural order is blindspot-pass, then strawman, then interview-me or grilling, then spec-explainer once the spec is written, then html-plan, then cold-read — but that is an observation, not a pipeline. Most sessions need exactly one.
+Starting cold, the natural order is blindspot-pass, then strawman, then interview-me or grilling, then spec-explainer once the spec is written, then cold-read, then html-plan — but that is an observation, not a pipeline. Most sessions need exactly one.
 
 If none of them fit, say so plainly. A wrong recommendation costs more than no recommendation.
 
