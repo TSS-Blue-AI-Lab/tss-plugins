@@ -20,6 +20,14 @@ description: >-
    (`<class>@<path>:<line>`) is an exact duplicate; same root cause with different
    locations is a variant group.
 3. Pick the most representative location as the primary; list the rest as variants.
+4. Then compare the records of **different classes**. Two hunters often describe one flaw from two
+   sides: a chatbot tool that takes the customer id from the model is both `aifeatures` and `idor`.
+   Merge them only when **one change in the code fixes both** and the attacker gains the same. The same
+   line alone is not enough: one line can hold two flaws. When in doubt, keep both.
+   - The record keeps the more specific class: `aifeatures`, `cicd`, `crosssite`, `crypto`, `fileupload`,
+     `graphql` or `jwt` before `idor`, `missingauth`, `businesslogic` or `rce`. Otherwise take the class
+     that names the cause and not the result.
+   - List the other finding, and each of its variants, with its class in front: `idor@desk/tools.py:25`.
 
 ## Output — `sast/deduped.md`
 One record per root cause:
@@ -43,7 +51,8 @@ a location. `[NOT-A-DEFECT]` findings stay dropped, as before.
 
 Rules:
 - Every record, DEFECT and UNSURE, names its `**Class:**`: the prefix of the results file it came from.
-- List every merged location under `**Variants:**` as an exact `path:line`, comma-separated. A
+- List every merged location under `**Variants:**` as an exact `path:line`, comma-separated, or as
+  `class@path:line` when another hunter found it. A
   finding that is neither a record nor a listed variant counts as lost and blocks the report.
 - Preserve the `**Challenge:**` reason on the primary record.
 - Do not drop a distinct root cause just because it is the same attack class.

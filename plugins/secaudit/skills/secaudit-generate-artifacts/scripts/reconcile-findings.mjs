@@ -111,13 +111,14 @@ const sameFinding = (a, b) => a.verdict === b.verdict && a.path === b.path && a.
 
 function listsVariant(record, finding) {
   if (record.verdict !== 'DEFECT' || finding.verdict !== 'DEFECT') return false
-  if (record.class !== finding.class) return false
+  // A place found by another hunter needs its class in front, so it never hides a finding by accident.
+  const wanted = (record.class === finding.class ? '' : finding.class + '@') + where(finding)
   const variants = record.body.split('**Variants:**')[1]?.split(/\*\*(?:Challenge|Trace):/)[0] ?? ''
   // Whole tokens only: a.js:5 is neither a.js:55 nor lib/a.js:5.
   // Split on separators first, so a path with a space stays whole; then on spaces, for "a.js:5 note".
   const items = variants.split(/[,;\n]/).map(item => item.replaceAll('`', '').replace(/^\s*[-*]\s+/, '').trim())
   return [...items, ...items.flatMap(item => item.split(/\s+/))]
-    .some(item => item.replace(/^\.\//, '').replace(/[.)]+$/, '').replace(/(:\d+)[-–]\d+$/, '$1') === where(finding))
+    .some(item => item.replace(/^\.\//, '').replace(/[.)]+$/, '').replace(/(:\d+)[-–]\d+$/, '$1') === wanted)
 }
 
 export async function readResults(sast, work, problems) {

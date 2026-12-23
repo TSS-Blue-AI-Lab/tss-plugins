@@ -87,6 +87,27 @@ for (const finding of base.findings) {
   }
 }
 
+// One flaw that two hunters found may be one record, but only when the variant names the other class.
+{
+  const { runDir, sast } = makeRun()
+  const flaw = base.findings.find(f => f.challengeVerdict === 'DEFECT')
+  const other = hunters.find(h => h !== flaw.class)
+  const place = `${flaw.path}:${flaw.line}`
+  edit(join(sast, other + '-results.md'), t => t + `\n### [DEFECT] Same flaw (${place})\n**Challenge:** same.\n`)
+  const list = variants => edit(join(sast, 'deduped.md'), t => t.replace(/\*\*Variants:\*\* .*/, '**Variants:** ' + variants))
+  const lost = new RegExp(`${other} ${place} is missing from deduped`)
+  for (const wrong of [place, `${other} ${place}`, `${other}@${place}1`, `xxe@${place}`]) {
+    list(wrong)
+    assert.match(await problems(runDir, 'dedupe'), lost, wrong)
+  }
+  list(`src/b.js:1, \`${other}@${place}\``)
+  assert.equal(await problems(runDir, 'dedupe'), '')
+  // Naming another class never hides a finding of the record's own class.
+  edit(join(sast, flaw.class + '-results.md'), t => t + '\n### [DEFECT] Own (src/own.js:7)\n**Challenge:** x.\n')
+  list(`${other}@${place}, ${other}@src/own.js:7`)
+  assert.match(await problems(runDir, 'dedupe'), /src\/own\.js:7 is missing/)
+}
+
 // Every DEFECT needs exactly one Trace verdict.
 {
   const { runDir, sast } = makeRun()

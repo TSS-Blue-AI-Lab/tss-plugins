@@ -53,7 +53,14 @@ function dedupedReason(body) {
     .map(item => item.replace(/^\s*[-*]\s+/, '').trim()).filter(item => item && !/^none\.?$/i.test(item))
   const reason = (before + (end < 0 ? '' : after.slice(end)))
     .replace(/\*\*Class:\*\*[\s`]*[a-z]+`?/, '').replace('**Challenge:**', '').trim()
-  return reason + (reason && variants.length ? '\n\nAlso at: ' + variants.join(', ') : '')
+  // "idor@src/a.js:5" is the same flaw as another hunter saw it; the rest are more places of this class.
+  const others = variants.filter(item => /^`?[a-z]+@/.test(item))
+  const places = variants.filter(item => !others.includes(item))
+  return [
+    reason,
+    ...(reason && places.length ? ['Also at: ' + places.join(', ')] : []),
+    ...(reason && others.length ? ['Also found as: ' + others.map(item => item.replace('@', ' at ')).join(', ')] : []),
+  ].join('\n\n')
 }
 // Up to the blank line or the next label: the Hunter's own text follows it.
 const rejectedReason = body =>

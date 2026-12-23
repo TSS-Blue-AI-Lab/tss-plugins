@@ -87,13 +87,13 @@ for (const [verdicts, expected] of [
 // The other places of the same flaw stay visible, and so does a note Dedupe added.
 {
   const { runDir, sast, report } = makeRun()
-  edit(join(sast, 'deduped.md'), t => t.replace('**Variants:** none', '**Variants:** src/a.js:1, src/b.js:2')
+  edit(join(sast, 'deduped.md'), t => t.replace('**Variants:** none', '**Variants:** src/a.js:1, src/b.js:2, idor@src/a.js:1')
     .replace(/(\*\*Challenge:\*\*.*\n)/, '$1**Merge note:** second form.\n'))
   assert.deepEqual((await assemble(runDir)).problems, [])
   const reason = report().findings.find(f => f.path === defects[0].path).challengeReason
   assert.ok(reason.startsWith(defects[0].challengeReason), reason)
   assert.match(reason, /Merge note.*second form/)
-  assert.match(reason, /Also at: src\/a\.js:1, src\/b\.js:2/)
+  assert.match(reason, /Also at: src\/a\.js:1, src\/b\.js:2\n\nAlso found as: idor at src\/a\.js:1$/m)
 }
 
 // Evidence is one line: a line break must not start a new record or a second verdict.
