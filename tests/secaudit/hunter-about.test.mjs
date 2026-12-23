@@ -32,9 +32,12 @@ const names = ALL_HUNTERS.map(hunter => {
 })
 assert.equal(new Set(names).size, names.length, 'hunter names are unique')
 
-// The Workbench reads them all at once, in the order the hunters run.
+// The issues board reads them all at once, in a fixed reading order: by group, the best known first.
 const hunters = await readHunters()
-assert.deepEqual(hunters.map(h => h.id), ALL_HUNTERS)
+assert.deepEqual(hunters.map(h => h.id).sort(), [...ALL_HUNTERS].sort())
+assert.deepEqual(hunters.slice(0, 4).map(h => h.id), ['idor', 'missingauth', 'jwt', 'crosssite'])
+const groupOrder = hunters.map(h => GROUPS.indexOf(h.group))
+assert.deepEqual(groupOrder, [...groupOrder].sort((a, b) => a - b))
 const nameOf = id => hunters.find(h => h.id === id).name
 assert.equal(nameOf('sqli'), 'SQL and NoSQL injection')
 assert.equal(nameOf('aifeatures'), 'Unsafe AI features')
