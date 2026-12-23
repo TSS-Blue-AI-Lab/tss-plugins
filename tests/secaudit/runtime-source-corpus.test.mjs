@@ -232,5 +232,19 @@ console.log('PASS runtime-source-corpus')
   git('config', 'core.fsmonitor', 'touch "' + canary.replaceAll('\\', '/') + '"; false')
   await enumerateSource(root)
   assert.ok(!existsSync(canary), 'core.fsmonitor from the audited repository was executed')
+
+  // Nor may a `git` planted in it be the one that runs. Windows looks in the working directory
+  // first; elsewhere it takes a relative PATH entry, which is what this can reproduce.
+  if (process.platform !== 'win32') {
+    writeFileSync(join(root, 'git'), '#!/bin/sh\ntouch "' + canary + '"\n', { mode: 0o755 })
+    const path = process.env.PATH
+    process.env.PATH = '.:' + path
+    try {
+      assert.ok((await enumerateSource(root)).files.includes('bin/cli.js'), 'the real git still answers')
+    } finally {
+      process.env.PATH = path
+    }
+    assert.ok(!existsSync(canary), 'a git executable inside the audited repository was run')
+  }
   console.log('source-corpus tracked directories: ok')
 }

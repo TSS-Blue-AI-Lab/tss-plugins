@@ -3,7 +3,7 @@
 import { readdir, readFile, realpath, readlink } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { join, relative, extname, sep } from 'node:path'
+import { join, relative, extname, dirname, resolve as resolvePath, sep } from 'node:path'
 
 export const EXCLUDED_DIR_NAMES = new Set([
   '.git', '.secaudit', 'node_modules', 'bin', 'obj', 'dist', 'build',
@@ -33,9 +33,11 @@ async function trackedPaths(root) {
   const env = Object.fromEntries(Object.entries(process.env)
     .filter(([key]) => !['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE'].includes(key)))
   const stdout = await new Promise(resolve => {
-    // The audited repository is untrusted, and core.fsmonitor in its config names a command to run.
-    execFile('git', ['-c', 'core.fsmonitor=false', 'ls-files', '-z'],
-      { cwd: root, env, maxBuffer: 1024 ** 3, windowsHide: true },
+    // The audited repository is untrusted. Its config can name a command to run (core.fsmonitor, or
+    // a remote used to fetch missing objects), and a `git` planted in it would be found first if
+    // it were the working directory. So Git starts next to node and is pointed at root with -C.
+    execFile('git', ['-C', resolvePath(root), '-c', 'core.fsmonitor=false', 'ls-files', '-z'],
+      { cwd: dirname(process.execPath), env: { ...env, GIT_NO_LAZY_FETCH: '1' }, maxBuffer: 1024 ** 3, windowsHide: true },
       (err, out) => resolve(err ? '' : out))
   })
   const files = stdout.split('\0').filter(Boolean).map(f => f.normalize('NFC'))
