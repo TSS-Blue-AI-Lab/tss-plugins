@@ -29,6 +29,10 @@
           "file": "internal/core/subscribers.go",
           "code": "stmt := strings.ReplaceAll(c.q.QuerySubscribersForExport, \"%query%\", cond)\n\n\t// Create a readonly transaction"
         }
+      ],
+      "scope": [
+        "internal/core",
+        "queries"
       ]
     },
     {
@@ -78,6 +82,9 @@
           "file": "src/tools/CreateTableTool.ts",
           "code": "CREATE TABLE [${tableName}] (${columnDefs})"
         }
+      ],
+      "scope": [
+        "src/tools"
       ]
     },
     {
@@ -112,6 +119,9 @@
       "drop": [
         "pygeoapi/resources",
         "pygeoapi/static"
+      ],
+      "scope": [
+        "pygeoapi/provider"
       ]
     },
     {
@@ -154,6 +164,9 @@
       "drop": [
         "djangocms_moderation/static",
         "djangocms_moderation/locale"
+      ],
+      "scope": [
+        "djangocms_moderation"
       ]
     },
     {
@@ -181,6 +194,10 @@
           "file": "app/services/sqlstore/postgres/tenant.go",
           "code": "WHERE key = $1 AND kind = $2 LIMIT 1"
         }
+      ],
+      "scope": [
+        "app/services/sqlstore",
+        "app/handlers"
       ]
     },
     {
@@ -204,6 +221,10 @@
       "why": "Ids inside a refresh token or verifier are used without checking which table they point to, so a caller can change or delete a record in any table.",
       "places": [
         {
+          "file": "src/server/implementation/mutations/refreshSession.ts",
+          "code": "const { refreshTokenId, sessionId: tokenSessionId } ="
+        },
+        {
           "file": "src/server/implementation/refreshTokens.ts",
           "code": "refreshTokenId: refreshTokenId as GenericId<\"authRefreshTokens\">"
         },
@@ -215,6 +236,9 @@
           "file": "src/server/implementation/mutations/verifierSignature.ts",
           "code": "ctx.db.get(verifier as GenericId<\"authVerifiers\">)"
         }
+      ],
+      "scope": [
+        "src/server"
       ]
     },
     {
@@ -257,6 +281,9 @@
       "note": "Cut down to the web proxy and its helpers: the full project is about 10 million tokens. This makes the case easier than a real audit. The helper url_guard.py is only in copy b, because its opening comment describes the flaw.",
       "onlyInFixed": [
         "potato/server_utils/url_guard.py"
+      ],
+      "scope": [
+        "potato"
       ]
     },
     {
@@ -290,6 +317,10 @@
           "file": "fetcher/transport/generichttp/generic_http.go",
           "code": "!config.AllowPrivateSourceAddresses && ip.IsPrivate()"
         }
+      ],
+      "scope": [
+        "fetcher",
+        "security"
       ]
     },
     {
@@ -347,6 +378,11 @@
         "src/ontology",
         "src/taxonomy",
         "src/character"
+      ],
+      "scope": [
+        "src/tools/handlers.ts",
+        "src/tools/handlers",
+        "src/utils"
       ]
     },
     {
@@ -380,6 +416,9 @@
           "file": "src/holocron/mirror.py",
           "code": "    # 1. Construct Secure URLs\n    source_url = source_provider.get_remote_url(repo)"
         }
+      ],
+      "scope": [
+        "src"
       ]
     },
     {
@@ -414,7 +453,10 @@
           "code": ".split('\\n')\n    .reduce(parseKVLine"
         }
       ],
-      "note": "Five more advisories describe the same place: GHSA-jmj2-9c5q-vw73, GHSA-hqgx-p3r3-2cfg, GHSA-gvrf-jx37-rjv5, GHSA-4pf9-5fpx-xmr6, GHSA-3wwj-8j6r-q339."
+      "note": "Five more advisories describe the same place: GHSA-jmj2-9c5q-vw73, GHSA-hqgx-p3r3-2cfg, GHSA-gvrf-jx37-rjv5, GHSA-4pf9-5fpx-xmr6, GHSA-3wwj-8j6r-q339.",
+      "scope": [
+        "src"
+      ]
     },
     {
       "id": "real-12",
@@ -449,6 +491,10 @@
           "file": "internal/container/manager.go",
           "code": "targetPath := path.Join(\"/vol\", filePath)"
         }
+      ],
+      "scope": [
+        "internal/telegram",
+        "internal/container"
       ]
     },
     {

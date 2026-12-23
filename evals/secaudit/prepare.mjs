@@ -13,7 +13,7 @@ export const { cases } = JSON.parse(readFileSync(join(here, 'cases.json'), 'utf8
 
 // Files that would give the answer away, or give instructions to the auditing agent.
 const HINTS = [
-  /^\.(git|github|claude|cursor|agents|codex)$/,
+  /^\.(git|github|claude|cursor|agents|codex|mcp\.json)$/,
   /^(change|changes|changelog|history|release|releases|security|agents|claude|gemini)[^/]*\.(md|rst|txt)$/i,
   /^(test|tests|__tests__|testdata|testutil)$/,
   /(_test\.go|\.(test|spec)\.[cm]?[jt]sx?)$/,

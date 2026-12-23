@@ -62,7 +62,7 @@ test('files that give the answer away are left out, and source folders with simi
   assert.deepEqual(readdirSync(to).sort(), ['security', 'src'])
   assert.deepEqual(readdirSync(join(to, 'security')), ['check.go'])
   assert.ok(existsSync(join(to, 'src', 'release.js')))
-  assert.equal(isHint('.git'), true)
+  for (const name of ['.git', '.claude', '.mcp.json', 'CLAUDE.local.md', 'AGENTS.md']) assert.equal(isHint(name), true, name)
 })
 
 test('the script refuses a folder inside a Git repository or one that holds files', t => {
