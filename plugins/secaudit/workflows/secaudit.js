@@ -155,7 +155,7 @@ const TRACE_VERDICTS_SCHEMA = {
       items: {
         type: 'object', required: ['id', 'verdict', 'evidence'],
         properties: {
-          id: { type: 'string' },       // the file:line key handed to the agent
+          id: { type: 'string' },       // the T<n> id handed to the agent
           verdict: { type: 'string', enum: ['REACHABLE', 'UNREACHABLE', 'NEEDS-PROOF'] },
           evidence: { type: 'string' }, // one-line path (REACHABLE) or dynamic test (NEEDS-PROOF)
         },
@@ -313,6 +313,22 @@ async function challengeNewFindings() {
   return batches.length
 }
 
+// The stage's own agent runs the checker, because it is the one that can still repair its output.
+// publish-artifacts.mjs repeats the full check and refuses to publish on any mismatch.
+const reconcileStep = (stage, file) =>
+  `\n\nThen run: node "${SKILLS}/secaudit-generate-artifacts/scripts/reconcile-findings.mjs" --run-dir "${runDir}" --stage ${stage}` +
+  (stage === 'report' ? ` --hunters "${HUNTERS.join(',')}"` : '') +
+  `\nIt prints {stage, problems} and exits non-zero when a finding was lost or changed. Fix ${file} from the existing evidence and run it again until problems is empty. Never edit another stage's file or invent a verdict to satisfy it; if ${file} alone cannot fix a problem, stop and report the problem.`
+
+// A verdict counts only if its id was asked for, appears once, and carries evidence. Two answers
+// for one id contradict each other, so neither is used.
+function usableVerdicts(batch, verdicts) {
+  return batch.flatMap(f => {
+    const own = verdicts.filter(v => v.id === f.id)
+    return own.length === 1 && own[0].evidence?.trim() ? [{ ...f, ...own[0] }] : []
+  })
+}
+
 // ---- helper: Trace every DEFECT record in deduped.md that lacks a **Trace:** line.
 // Reachability tracing is the deepest per-record work in the pipeline; running it as ONE agent
 // over all DEFECTs collapses each into a shallow slice at scale. So batch it like Challenge
@@ -325,7 +341,8 @@ async function traceDefects() {
     `Read ${work}/sast/deduped.md. Return {findings:[{class,file,line,title}]} listing ONLY "### [DEFECT]" records that do NOT yet carry a "**Trace:**" line. class = the record's **Class:** value; file/line/title come from the record heading "### [DEFECT] <title> (<file>:<line>)". Enumeration only — do not analyze reachability.`,
     { label: 'trace-collect', phase: 'Trace', schema: FINDINGS_SCHEMA },
   )
-  const defects = collected?.findings || []
+  // file:line is not unique — two classes can flag one line — so each record gets its own id.
+  const defects = (collected?.findings || []).map((f, i) => ({ ...f, id: `T${i + 1}` }))
   if (!defects.length) { note('Trace: 0 untraced DEFECTs'); return 0 }
   const maxAgents = HUNTERS.length
   const batchSize = Math.max(traceBatch, Math.ceil(defects.length / maxAgents))
@@ -334,25 +351,30 @@ async function traceDefects() {
 
   // Phase A — parallel, READ-ONLY: each batch traces its records deeply and returns verdicts.
   let pending = batches.map((batch, bi) => ({ batch, bi }))
-  const verdicts = []
+  let traced = []
   for (let attempt = 1; attempt <= 2 && pending.length; attempt++) {
-    if (attempt > 1) note(`Trace: retrying ${pending.length} dead batch(es)`)
+    if (attempt > 1) note(`Trace: retrying ${pending.length} incomplete batch(es)`)
     const res = await parallel(pending.map(({ batch, bi }) => () => agent(
-      `Read ${SKILLS}/secaudit-trace/SKILL.md and follow its Method + Verdicts exactly. Use ${work}/sast/architecture.md for the external entry points and read source under ${work} as needed. Trace EACH of the following ${batch.length} DEFECT record(s) INDEPENDENTLY — do not reason across records or let one verdict influence another. Do NOT edit any file. RETURN {verdicts:[{id,verdict,evidence}]}: id = the exact file:line key given below; verdict = REACHABLE | UNREACHABLE | NEEDS-PROOF; evidence = the required one-line 'entry → … → sink' path (REACHABLE), the reason no external path exists (UNREACHABLE), or the exact dynamic test that would settle it (NEEDS-PROOF). Records:\n` +
-        batch.map((f, i) => `${i + 1}. key=${f.file}:${f.line} — "${f.title}" (${f.class})`).join('\n'),
+      `Read ${SKILLS}/secaudit-trace/SKILL.md and follow its Method + Verdicts exactly. Use ${work}/sast/architecture.md for the external entry points and read source under ${work} as needed. Trace EACH of the following ${batch.length} DEFECT record(s) INDEPENDENTLY — do not reason across records or let one verdict influence another. Do NOT edit any file. RETURN {verdicts:[{id,verdict,evidence}]}: exactly one verdict for every id below; id = the id given below; verdict = REACHABLE | UNREACHABLE | NEEDS-PROOF; evidence = the required one-line 'entry → … → sink' path (REACHABLE), the reason no external path exists (UNREACHABLE), or the exact dynamic test that would settle it (NEEDS-PROOF). Records:\n` +
+        batch.map((f, i) => `${i + 1}. id=${f.id} ${f.file}:${f.line} — "${f.title}" (${f.class})`).join('\n'),
       { label: `trace:batch${bi + 1}(${batch.length})`, phase: 'Trace', schema: TRACE_VERDICTS_SCHEMA },
-    ).then(r => ({ batch, bi, r })).catch(() => ({ batch, bi, r: null }))))
-    for (const x of res) if (x && x.r) verdicts.push(...(x.r.verdicts || []))
-    pending = res.filter(x => !x || !x.r).map(x => x && { batch: x.batch, bi: x.bi }).filter(Boolean)
+    ).then(r => r?.verdicts, () => null).then(v => usableVerdicts(batch, Array.isArray(v) ? v : []))))
+    // `parallel` keeps order, so res[i] answers pending[i]; a dropped entry answers nothing.
+    traced = [...traced, ...res.flatMap(v => v || [])]
+    const answered = new Set(traced.map(v => v.id))
+    pending = pending
+      .map(({ batch, bi }) => ({ bi, batch: batch.filter(f => !answered.has(f.id)) }))
+      .filter(({ batch }) => batch.length)
   }
   if (pending.length) {
-    throw new Error(`secaudit: ${pending.length}/${batches.length} Trace batch(es) failed after retry — those DEFECTs would go un-traced and mis-bucket in the report. Resume to re-trace.`)
+    throw new Error(`secaudit: ${pending.length}/${batches.length} Trace batch(es) failed after retry (no usable verdict for ${pending.flatMap(p => p.batch).map(f => `${f.file}:${f.line}`).join(', ')}) — those DEFECTs would go un-traced and mis-bucket in the report. Resume to re-trace.`)
   }
 
   // Phase B — single writer, race-free: apply all verdicts into deduped.md in one pass.
   await robustAgent(
-    `Annotate ${work}/sast/deduped.md IN PLACE. For each verdict below, add exactly ONE line directly under the matching "### [DEFECT]" record whose heading location is "(<id>)": "**Trace:** <verdict> — <evidence>". Match strictly by the id (file:line). Change nothing else. Verdicts:\n` +
-      verdicts.map((v, i) => `${i + 1}. id=${v.id} → ${v.verdict} — ${v.evidence}`).join('\n'),
+    `Annotate ${work}/sast/deduped.md IN PLACE. For each verdict below, add exactly ONE line directly under the matching "### [DEFECT]" record with the same title, location and **Class:** value: "**Trace:** <verdict> — <evidence>". Change nothing else. Verdicts:\n` +
+      traced.map((v, i) => `${i + 1}. "${v.title}" (${v.file}:${v.line}) class=${v.class} → ${v.verdict} — ${v.evidence}`).join('\n') +
+      reconcileStep('trace', 'deduped.md'),
     { label: 'trace-merge', phase: 'Trace' },
   )
   note(`Trace: ${defects.length} DEFECT(s) in ${batches.length} batch agent(s) (batch=${batchSize}, cap=${maxAgents}) + 1 merge`)
@@ -392,7 +414,7 @@ if (blindspotSweep) {
 // ---- Stage 5: Dedupe ----
 phase('Dedupe')
 await robustAgent(
-  `Read ${SKILLS}/secaudit-dedupe/SKILL.md and execute it against ${work} → ${work}/sast/deduped.md.`,
+  `Read ${SKILLS}/secaudit-dedupe/SKILL.md and execute it against ${work} → ${work}/sast/deduped.md.` + reconcileStep('dedupe', 'deduped.md'),
   { label: 'dedupe', phase: 'Dedupe' },
 )
 note('Dedupe: deduped.md written')
@@ -411,7 +433,7 @@ phase('Generate Artifacts')
 const assembled = await robustAgent(
   `You are the Generate operation of secaudit-generate-artifacts. Read ${SKILLS}/secaudit-generate-artifacts/SKILL.md and follow its Generate rules exactly. ` +
   `Inputs: hunters=${JSON.stringify(HUNTERS)}, generatedDate="${generatedDate}", coverage=${JSON.stringify(coverage)}. ` +
-  `Assemble ${work}/sast/report-data.json from ${work}/sast/architecture.md, every ${work}/sast/*-results.md, and ${work}/sast/deduped.md, then validate it against report-data.schema.json (via validateReportData from report-contract.mjs) before moving on. Return {reportData} = the absolute path to the written, validated file.`,
+  `Assemble ${work}/sast/report-data.json from ${work}/sast/architecture.md, every ${work}/sast/*-results.md, and ${work}/sast/deduped.md, then validate it against report-data.schema.json (via validateReportData from report-contract.mjs) before moving on.` + reconcileStep('report', 'report-data.json') + ` Return {reportData} = the absolute path to the written, validated file.`,
   { label: 'artifacts:assemble', phase: 'Generate Artifacts', schema: {
     type: 'object', required: ['reportData'],
     properties: { reportData: { type: 'string' } },
@@ -433,7 +455,7 @@ const runLedger = {
 const artifactSummary = await robustAgent(
   `First write "${work}/sast/run-ledger.json" with EXACTLY this JSON content (formatting may differ, values must not): ${JSON.stringify(runLedger)}\n` +
   `Then run: node "${SKILLS}/secaudit-generate-artifacts/scripts/publish-artifacts.mjs" --target "${target}" --expected-hash "${corpusSha256}" --work "${work}" --run-dir "${runDir}" --ledger "${work}/sast/run-ledger.json"\n` +
-  `This re-verifies the target corpus is still pristine (byte-identical to before the run) before copying anything — if it is not, the command aborts with "corpus not pristine" and throws; do not continue past that. On success it prints one JSON line {confirmed, refuted, manualReview, dismissed, state, cleanup} — parse it and return {confirmed, refuted, manualReview, dismissed} exactly. \`dismissed\` counts findings a human already marked false positives in an earlier audit; they are not actionable results.`,
+  `This re-verifies the target corpus is still pristine (byte-identical to before the run) before copying anything — if it is not, the command aborts with "corpus not pristine" and throws; do not continue past that. On success it prints one JSON line {confirmed, refuted, manualReview, dismissed, state, cleanup} — parse it and return {confirmed, refuted, manualReview, dismissed} exactly. It is safe to run again: a run that already published prints its original result. \`dismissed\` counts findings a human already marked false positives in an earlier audit; they are not actionable results.`,
   { label: 'artifacts:publish', phase: 'Generate Artifacts', schema: {
     type: 'object', required: ['confirmed', 'refuted', 'manualReview', 'dismissed'],
     properties: {

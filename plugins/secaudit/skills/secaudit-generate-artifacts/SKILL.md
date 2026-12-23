@@ -51,6 +51,13 @@ the human view is the `secaudit:issues` dashboard, which reads `report-data.json
    fails validation (missing severity/impact/remediation for Confirmed or runtime-proof, a
    non-null severity on Refuted/defect-determination, etc.) means the assembly is wrong —
    fix the assembly, do not loosen the schema. That file is Generate's deliverable.
+5. Check that no finding was lost or changed on the way into the report:
+   ```
+   node "<PLUGIN_ROOT>/skills/secaudit-generate-artifacts/scripts/reconcile-findings.mjs" \
+     --run-dir "<runDir>" --stage report --hunters <comma-separated classes that ran>
+   ```
+   Fix `report-data.json` until `problems` is empty. If the evidence itself is incomplete, stop
+   and report that; never fill a gap with an invented verdict.
 
 ## Publish
 Owns copying, trace, pruning, and integrity verification. Run `publish-artifacts.mjs`
@@ -65,6 +72,8 @@ node "<PLUGIN_ROOT>/skills/secaudit-generate-artifacts/scripts/publish-artifacts
 ```
 It re-hashes `<target>` with the same shared exclusion policy `prepare` used and refuses
 to copy or prune anything if the corpus is no longer byte-identical to the hash captured
-at Recon Prepare. On success it writes `<runDir>/trace.md` (corpus hash, coverage, template version, and the ledger file's
+at Recon Prepare. It also refuses a report that does not match the stage evidence, or a ledger
+without the `hunters` that ran. Running it again after a success changes nothing and prints the
+original result. On success it writes `<runDir>/trace.md` (corpus hash, coverage, template version, and the ledger file's
 contents verbatim), and prunes everything under `<work>` except `<work>/sast/`. It prints
 one JSON line `{confirmed, refuted, manualReview}` — that line is the stage result.

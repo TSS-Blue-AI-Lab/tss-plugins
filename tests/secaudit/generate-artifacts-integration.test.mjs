@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert'
 import { enumerateSource, hashSource } from '../../plugins/secaudit/skills/run/scripts/source-corpus.mjs'
+import { writeEvidence } from './evidence-fixture.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..', '..', 'plugins', 'secaudit')
@@ -45,6 +46,7 @@ mkdirSync(work)
 const sastDir = join(work, 'sast')
 mkdirSync(sastDir)
 writeFileSync(join(sastDir, 'report-data.json'), reportData, 'utf8')
+writeEvidence(sastDir, JSON.parse(reportData))
 
 // --- run-ledger.json, as Generate Artifacts' Publish step would write it ---
 const ledgerPath = join(sastDir, 'run-ledger.json')
