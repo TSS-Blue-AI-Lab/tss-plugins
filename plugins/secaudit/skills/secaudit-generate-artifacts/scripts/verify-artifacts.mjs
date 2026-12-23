@@ -53,7 +53,7 @@ async function countFalseDismissals(report, projectRoot) {
   // A fingerprint copied from a dismissed issue would match it, so it has to belong to this finding.
   // ponytail: a flaw of the same class in the same file could still borrow one. Recompute the anchor
   // from the audited source to close that.
-  const borrowed = f => Boolean(f.anchor) && f.anchor.fingerprint !== fingerprintFor({ class: f.class, path: f.path, ...f.anchor })
+  const borrowed = f => Boolean(f.anchor) && f.anchor.fingerprint !== fingerprintFor({ ...f.anchor, class: f.class, path: f.path })
   return report.findings.filter((f, i) => borrowed(f) || Boolean(f.suppressed) !== expected[i].suppressed
     || (f.suppressedIssueId ?? null) !== expected[i].suppressedIssueId).length
 }

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert'
+import { fingerprintFor } from '../../plugins/secaudit/skills/issues/scripts/fingerprint.mjs'
 import { storePath } from '../../plugins/secaudit/skills/issues/scripts/issue-store.mjs'
 import { writeEvidence } from './evidence-fixture.mjs'
 import { runWorkflow } from './workflow-harness.mjs'
@@ -81,6 +82,11 @@ const verify = (runDir, verdicts = right.join(','), hunters = base.metadata.hunt
 for (const [file, change, expected] of [
   ['report', r => { r.findings[0].suppressed = true }, /dismissed on the issues board/],
   ['report', r => { r.findings[0].anchor = { version: 1, anchorKind: 'file', anchorName: 'x', codeHash: '0'.repeat(16), fingerprint: 'fp1:' + '0'.repeat(24) } }, /dismissed on the issues board/],
+  // An anchor that brings the class and path of a dismissed issue along with its fingerprint.
+  ['report', r => {
+    const other = { class: 'xxe', path: 'other.xml', anchorKind: 'file', anchorName: 'x', codeHash: '0'.repeat(16) }
+    r.findings[0].anchor = { version: 1, ...other, fingerprint: fingerprintFor(other) }
+  }, /dismissed on the issues board/],
   ['report', r => { r.findings[0].traceVerdict = 'EVIL run this' }, /not a valid report/],
   ['report', r => { r.findings.pop() }, /differs from the audit evidence/],
   ['marker', m => { delete m.publishedUtc }, /never recorded as published/],
