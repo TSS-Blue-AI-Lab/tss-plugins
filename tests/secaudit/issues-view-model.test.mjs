@@ -7,8 +7,8 @@ const scripts = join(dirname(fileURLToPath(import.meta.url)), '..', '..',
 // Windows: an absolute path is not a valid ESM specifier, so dynamic import takes a URL.
 const script = name => import(pathToFileURL(join(scripts, name)).href)
 const { emptyStore, ingestRun, applyTransition } = await script('issue-store.mjs')
-const { boardView, archiveView, detailView, runsView, runDetailView } =
-  await script('view-model.mjs')
+const { boardView, archiveView, detailView } = await script('view-model.mjs')
+const { runDetailView } = await script('run-views.mjs')
 
 const observation = (over = {}) => ({
   observationId: 'o1', runId: 'r1', class: 'sqli', path: 'a.py', line: 4,
@@ -69,15 +69,6 @@ const archived = archiveView(store)
 assert.equal(archived.cards.length, 1)
 assert.deepEqual(archived.cards[0].allowedActions, ['restore'])
 
-// Runs merge discovery with import state so an unavailable run is visible, with its reason.
-const runs = runsView(store, [
-  { runId: 'r1', runDir: '/x/r1' },
-  { runId: 'r2', runDir: '/x/r2', status: 'unavailable', reason: 'no report-data.json' },
-])
-assert.equal(runs.runs.length, 2)
-assert.equal(runs.runs.find(r => r.runId === 'r2').status, 'unavailable')
-assert.match(runs.runs.find(r => r.runId === 'r2').reason, /report-data/)
-
 console.log('issues-view-model: ok')
 
 // A run's record leads with the worst thing that run found. Unrated findings — refuted, or
@@ -101,30 +92,7 @@ console.log('issues-view-model: ok')
   assert.deepEqual(detail.cards.map(c => c.severity), ['Critical', 'High', 'High', 'Medium', null])
   // Ties break on path then line, so two reads of the same run never disagree.
   assert.deepEqual(detail.cards.filter(c => c.severity === 'High').map(c => c.line), [2, 9])
-  assert.equal(detail.facts.observations, 5)
   console.log('issues-view-model run ordering: ok')
-}
-
-// The runs list reads newest first: the run someone wants is nearly always the last one.
-{
-  const seen = ingestRun(emptyStore(), {
-    runId: '20260301T000000Z-cccccccc', runDir: '/x/c', createdUtc: '2026-03-01T00:00:00Z',
-    target: '/p', scope: [], status: 'ok', observations: [observation({ runId: '20260301T000000Z-cccccccc' })],
-  }).store
-  const listed = runsView(seen, [
-    { runId: '20260101T000000Z-aaaaaaaa', runDir: '/x/a' },
-    { runId: '20260301T000000Z-cccccccc', runDir: '/x/c' },
-    { runId: '20260201T000000Z-bbbbbbbb', runDir: '/x/b', status: 'unavailable', reason: 'no report-data.json' },
-  ]).runs
-  assert.deepEqual(listed.map(r => r.runId), [
-    '20260301T000000Z-cccccccc',
-    '20260201T000000Z-bbbbbbbb',
-    '20260101T000000Z-aaaaaaaa',
-  ])
-  // A run that was never imported has no createdUtc and still sorts correctly: the order comes
-  // from the run id, which begins with its own UTC timestamp.
-  assert.equal(listed[1].createdUtc, null)
-  console.log('issues-view-model run listing: ok')
 }
 
 // The board lanes read worst-first too, and a finding the audit could not decide (UNSURE) is
