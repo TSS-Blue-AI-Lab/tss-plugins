@@ -134,3 +134,13 @@ assert.ok(stagedOut.warnings.some(w => w.includes(join(repo, '.secaudit', 'runs'
   + JSON.stringify(stagedOut.warnings))
 
 console.log('PASS runtime-inspect')
+
+// Folders that may be source or build output are named when Git cannot settle it.
+{
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'secaudit undecided-')))
+  writeFileSync(join(root, 'app.js'), 'x\n', 'utf8')
+  mkdirSync(join(root, 'bin'))
+  writeFileSync(join(root, 'bin', 'cli.js'), 'x\n', 'utf8')
+  const result = JSON.parse(execFileSync('node', [cli, 'inspect', '--target', root]).toString('utf8'))
+  assert.ok(result.warnings.some(w => /NOT AUDITED: bin\b/.test(w)), result.warnings.join('\n'))
+}

@@ -1,9 +1,10 @@
 import {
-  mkdtempSync, mkdirSync, writeFileSync, symlinkSync, unlinkSync, realpathSync,
+  mkdtempSync, mkdirSync, writeFileSync, symlinkSync, unlinkSync, realpathSync, existsSync, rmSync,
 } from 'node:fs'
 import { mkdtemp, writeFile, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { execFileSync } from 'node:child_process'
 import assert from 'node:assert'
 import {
   enumerateSource, measureSource, hashSource,
@@ -177,4 +178,99 @@ console.log('PASS runtime-source-corpus')
     err => /scope entry escapes the target/.test(err.message))
 
   console.log('source-corpus scope: ok')
+}
+
+// --- source languages --------------------------------------------------------
+// A file type missing from the list is not measured, so a React or PHP repo looked nearly empty.
+{
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'secaudit langs-')))
+  const names = ['a.tsx', 'b.jsx', 'c.mjs', 'd.cjs', 'e.php', 'f.rb', 'g.rs', 'h.vue', 'i.svelte',
+    'j.sql', 'k.sh', 'l.c', 'm.cpp', 'n.swift', 'o.scala', 'p.razor', 'q.jsp', 'r.erb']
+  for (const name of names) writeFileSync(join(root, name), 'x\n', 'utf8')
+  writeFileSync(join(root, 'data.json'), '{}', 'utf8')
+  assert.equal((await measureSource(root, (await enumerateSource(root)).files)).sourceFiles, names.length)
+}
+
+// --- bin/, build/, obj/, target/ ---------------------------------------------
+// These names hold build output in one project and real source in another. Git knows which.
+{
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'secaudit tracked-')))
+  const put = (rel, text = 'x\n') => {
+    mkdirSync(join(root, ...rel.split('/').slice(0, -1)), { recursive: true })
+    writeFileSync(join(root, ...rel.split('/')), text, 'utf8')
+  }
+  const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'pipe' })
+  put('app.js'); put('bin/cli.js'); put('build/tasks/ünï.js'); put('src/target/scan.js')
+  put('bin/node_modules/dep.js'); put('obj/out.js')
+
+  // Without Git nothing can tell them apart: skipped, and the caller is told so.
+  const plain = await enumerateSource(root)
+  assert.deepEqual(plain.files, ['app.js'])
+  assert.deepEqual(plain.undecidedDirs, ['bin', 'build', 'obj', 'src/target'])
+
+  git('init', '-q')
+  // A repository that ignores this whole tree (a staged copy) knows nothing about it.
+  put('.gitignore', '*\n')
+  assert.deepEqual((await enumerateSource(root)).undecidedDirs, plain.undecidedDirs)
+
+  put('.gitignore', 'obj/\nbin/Debug/\nbuild/out.js\n')
+  git('add', '.gitignore', 'app.js', 'bin/cli.js', 'build', 'src')
+  const tracked = await enumerateSource(root)
+  assert.deepEqual(tracked.files, ['.gitignore', 'app.js', 'bin/cli.js', 'build/tasks/ünï.js', 'src/target/scan.js'])
+  assert.deepEqual(tracked.undecidedDirs, [])
+  assert.deepEqual(tracked.excludedDirsHit, ['.git', 'node_modules', 'obj'])
+
+  // Building during an audit must not move the corpus hash.
+  const before = await hashSource(root, tracked.files)
+  put('bin/Debug/out.js'); put('build/out.js')
+  assert.equal(await hashSource(root, (await enumerateSource(root)).files), before)
+
+  // Source nobody committed yet is still source: only ignored files count as output.
+  put('bin/new.js')
+  assert.ok((await enumerateSource(root)).files.includes('bin/new.js'))
+  unlinkSync(join(root, 'bin', 'new.js'))
+
+  // Git lists a nested repository or submodule as one entry, without its files. Say it was skipped.
+  put('bin/nested/lib.js')
+  put('build2/build/lib.js')
+  put('sub/bin/lib.js') // the nested repository is `sub`; its bin folder is just as unknown
+  for (const dir of ['bin/nested', 'build2/build', 'sub']) {
+    const nested = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid',
+      '-c', 'commit.gpgsign=false', ...args], { cwd: join(root, dir), stdio: 'pipe' })
+    nested('init', '-q'); nested('add', '.'); nested('commit', '-qm', 'x')
+  }
+  assert.deepEqual((await enumerateSource(root)).undecidedDirs, ['bin/nested', 'build2/build', 'sub/bin'])
+  git('-c', 'advice.addEmbeddedRepo=false', 'add', 'bin/nested', 'build2/build', 'sub')
+  const nestedRepos = await enumerateSource(root)
+  assert.deepEqual(nestedRepos.undecidedDirs, ['bin/nested', 'build2/build', 'sub/bin'])
+  assert.ok(!nestedRepos.files.some(f => f.endsWith('lib.js')))
+  git('rm', '-qrf', '--cached', 'bin/nested', 'build2/build', 'sub')
+  rmSync(join(root, 'bin', 'nested'), { recursive: true, force: true })
+  rmSync(join(root, 'build2'), { recursive: true, force: true })
+  rmSync(join(root, 'sub'), { recursive: true, force: true })
+
+  // Scope reaches into them, and a target below the repository root works too.
+  assert.deepEqual((await enumerateSource(root, { scope: ['bin'] })).files, ['bin/cli.js'])
+  assert.deepEqual((await enumerateSource(join(root, 'src'))).files, ['target/scan.js'])
+
+  // The audited repository is untrusted: its own Git config must not run a command.
+  const canary = join(root, 'canary')
+  git('config', 'core.fsmonitor', 'touch "' + canary.replaceAll('\\', '/') + '"; false')
+  await enumerateSource(root)
+  assert.ok(!existsSync(canary), 'core.fsmonitor from the audited repository was executed')
+
+  // Nor may a `git` planted in it be the one that runs. Windows looks in the working directory
+  // first; elsewhere it takes a relative PATH entry, which is what this can reproduce.
+  if (process.platform !== 'win32') {
+    writeFileSync(join(root, 'git'), '#!/bin/sh\ntouch "' + canary + '"\n', { mode: 0o755 })
+    const path = process.env.PATH
+    process.env.PATH = '.:' + path
+    try {
+      assert.ok((await enumerateSource(root)).files.includes('bin/cli.js'), 'the real git still answers')
+    } finally {
+      process.env.PATH = path
+    }
+    assert.ok(!existsSync(canary), 'a git executable inside the audited repository was run')
+  }
+  console.log('source-corpus tracked directories: ok')
 }

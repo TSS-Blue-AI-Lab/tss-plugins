@@ -1,10 +1,10 @@
-// The Workbench client. Two rules run through all of it:
+// The issues board client. Two rules run through all of it:
 //  - Report content reaches the DOM through textContent, never markup. It is untrusted output
 //    from an audit of someone else's repository.
 //  - A card only moves after the server confirms the move. An optimistic card that silently
 //    failed to save is worse than a slow one.
-// Structure, class names and copy come from the approved prototype
-// (output/secaudit-workbench.html); the data behind them is the real issue store.
+// Structure, class names and copy come from the approved prototype;
+// the data behind them is the real issue store.
 import { ICONS } from './icons.js'
 
 const LABELS = {
@@ -140,9 +140,9 @@ function issueCard(card, stage) {
     el('div', 'issue-title', card.title),
     el('div', 'issue-path', card.path + (card.line ? ':' + card.line : '')),
   )
-  // A refuted finding, and one awaiting a defect determination, carry severity: null by
-  // contract. That cell stays empty rather than holding an invented label — the register's
-  // severity column is 67px wide and any stand-in text runs into its neighbours.
+  // A refuted finding carries severity: null by contract and its cell stays empty rather than
+  // holding an invented label. One awaiting a defect determination says so ('Unsure'), or it
+  // blends into the refuted ones. Labels stay short: the register's severity column is 67px.
   if (card.suppressedBy === 'audit') copy.append(el('div', 'issue-path', 'Refuted by the audit'))
   else if (card.suppressedBy === 'human') copy.append(el('div', 'issue-path', 'Dismissed by a reviewer'))
   if (card.ambiguous) copy.append(el('div', 'issue-path', 'Identity needs a merge decision'))
@@ -150,12 +150,17 @@ function issueCard(card, stage) {
     el('span', 'issue-id mono', card.id),
     copy,
     el('span', 'issue-class', card.class),
-    card.severity
-      ? el('span', 'severity' + (card.severity === 'High' ? ' high' : ''), card.severity)
-      : el('span', 'severity-empty'),
+    severityBadge(card) ?? el('span', 'severity-empty'),
   )
   wireDragAndDrop(node, card, stage)
   return node
+}
+
+// One class per rating so every level reads differently at a glance.
+function severityBadge(item) {
+  if (item.severity) return el('span', 'severity ' + item.severity.toLowerCase(), item.severity)
+  if (item.unsure) return el('span', 'severity unsure', 'Unsure')
+  return null
 }
 
 function lane(stage, cards) {
@@ -286,7 +291,7 @@ function render() {
 // --- Interactions -----------------------------------------------------------------------
 // The same table the store enforces, restated for the drop target so an illegal drag is
 // refused before a request is made — and refused with the same message the API would give.
-// Copied from the prototype's canMove (output/secaudit-workbench.html:318): any move among the
+// Copied from the prototype's canMove: any move among the
 // three board columns EXCEPT inbox -> done, which would put a finding in Done that no human
 // ever confirmed.
 const ALLOWED_DROPS = {
@@ -394,9 +399,8 @@ async function renderDetail(issueId) {
   const header = el('div', 'detail-header')
   const meta = el('div', 'detail-meta')
   meta.append(el('span', 'mono', issue.id))
-  if (issue.severity) {
-    meta.append(el('span', 'severity' + (issue.severity === 'High' ? ' high' : ''), issue.severity))
-  }
+  const badge = severityBadge(issue)
+  if (badge) meta.append(badge)
   // The audit verdict and the human state are different facts and must read as different facts.
   const workflow = issue.humanState === 'suppressed' && (issue.suppressedBy ?? 'human') === 'audit'
     ? 'Refuted by the audit'

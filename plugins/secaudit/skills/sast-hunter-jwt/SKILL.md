@@ -43,6 +43,11 @@ write `sast/jwt-results.md` with:
 # JWT Analysis Results
 
 No JWT usage detected in this codebase.
+
+## Coverage
+**Covered:** <what you searched for JWT issuance and verification>
+**Not covered:** <areas you skipped, and why>
+**Shallow:** <areas looked at but not deeply>
 ```
 and STOP — do not read `references/examples.md`.
 

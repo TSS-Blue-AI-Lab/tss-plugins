@@ -118,3 +118,31 @@ console.log('issues-view-model: ok')
   assert.equal(listed[1].createdUtc, null)
   console.log('issues-view-model run listing: ok')
 }
+
+// The board lanes read worst-first too, and a finding the audit could not decide (UNSURE) is
+// its own group: rated below Low, above the refuted ones it would otherwise blend into.
+{
+  const at = (over) => observation({ ...over, runId: 'r6',
+    fingerprint: 'fp1:' + over.observationId.padEnd(24, '0') })
+  const sixStore = ingestRun(emptyStore(), {
+    runId: 'r6', runDir: '/x/r6', createdUtc: '2026-01-01T00:00:00Z', target: '/p', scope: [],
+    status: 'ok',
+    observations: [
+      at({ observationId: 'low', severity: 'Low', path: 'l.py' }),
+      at({ observationId: 'refuted', severity: null, path: 'r.py', bucket: 'refuted',
+        challengeVerdict: 'NOT-A-DEFECT', traceVerdict: null }),
+      at({ observationId: 'unsure', severity: null, path: 'u.py', bucket: 'manual-review',
+        challengeVerdict: 'UNSURE', traceVerdict: null }),
+      at({ observationId: 'med', severity: 'Medium', path: 'm.py' }),
+      at({ observationId: 'crit', severity: 'Critical', path: 'c.py' }),
+      at({ observationId: 'high', severity: 'High', path: 'h.py' }),
+    ],
+  }).store
+  const inbox = boardView(sixStore).columns.inbox
+  assert.deepEqual(inbox.map(c => c.path), ['c.py', 'h.py', 'm.py', 'l.py', 'u.py'])
+  assert.deepEqual(inbox.map(c => c.unsure), [false, false, false, false, true])
+  const run = runDetailView(sixStore, 'r6').cards
+  assert.deepEqual(run.map(c => c.path), ['c.py', 'h.py', 'm.py', 'l.py', 'u.py', 'r.py'])
+  assert.equal(run.find(c => c.path === 'r.py').unsure, false)
+  console.log('issues-view-model board ordering and unsure: ok')
+}

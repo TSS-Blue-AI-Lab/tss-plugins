@@ -3,14 +3,15 @@
 // run directory and prunes the scratch work tree, but ONLY after re-verifying the
 // source corpus hasn't changed since the audit ran. This is the security-critical
 // gate: a non-pristine corpus must never cause a partial publish or a prune.
-// The human view is the Workbench dashboard, which reads work/sast/report-data.json; no
+// The human view is the issues board, which reads work/sast/report-data.json; no
 // rendered report is produced.
 import { readdir, readFile, writeFile, rename, rm, stat, realpath } from 'node:fs/promises'
 import { join, sep, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { validateReportData, summaryFor } from './report-contract.mjs'
+import { reconcileFindings } from './reconcile-findings.mjs'
 import { enumerateSource, hashSource } from '../../run/scripts/source-corpus.mjs'
-import { readMarker, updateMarker, MARKER_NAME } from '../../run/scripts/run-paths.mjs'
+import { assertTransition, readMarker, updateMarker, MARKER_NAME } from '../../run/scripts/run-paths.mjs'
 import { computeAnchor, fingerprintFor } from '../../issues/scripts/fingerprint.mjs'
 import { suppressedIndex, markSuppressed } from '../../issues/scripts/known-issues.mjs'
 
@@ -102,6 +103,22 @@ export async function annotateAnchors(reportData, work) {
   return { ...reportData, findings }
 }
 
+async function finishCleanup(work, runDir) {
+  const cleanup = await pruneWorkExceptSast(work)
+  const state = cleanup.ok ? 'complete' : 'cleanup-incomplete'
+  await updateMarker(runDir, { state, cleanup })
+  return { state, cleanup }
+}
+
+// The caller retries when a reply is lost, which can be after this script already succeeded. The
+// source copy is gone by then, so publishing again would replace every anchor with null and break
+// each finding's link to its history. Report what was published; only cleanup may still be owed.
+async function resumePublished(marker, { work, runDir, reportDataPath }) {
+  const { findings } = validateReportData(JSON.parse(await readFile(reportDataPath, 'utf8')))
+  const { state, cleanup } = marker.state === 'complete' ? marker : await finishCleanup(work, runDir)
+  return { ...summaryFor(findings), state, cleanup }
+}
+
 export async function publishArtifacts(options) {
   const {
     target, expectedCorpusSha256, work, runDir, ledgerPath, templateVersion = 1,
@@ -141,14 +158,21 @@ export async function publishArtifacts(options) {
     throw new Error('publish-artifacts: work must be the run directory\'s own work tree (expected ' + expectedWork + ', got ' + work + ')')
   }
 
+  if (marker.publishedUtc) return resumePublished(marker, { work, runDir, reportDataPath })
+  // Checked before any write, not when the state is finally recorded.
+  assertTransition(marker.state, 'published')
+
   // --- 2. Recompute the corpus hash FIRST with the SAME exclusion policy prepare used:
-  //        fixed denylist, marker-owned run dirs skipped, and the run dir itself excluded
-  //        when it sits inside the target. Any mismatch aborts before any copy or prune. ---
+  //        fixed denylist, marker-owned run dirs skipped, the run dir itself excluded
+  //        when it sits inside the target, and the run's scope. Any mismatch aborts before
+  //        any copy or prune. ---
   const canonicalTarget = await realpath(target)
   const canonicalRunDir = await realpath(runDir)
   const extraExcluded = canonicalRunDir.startsWith(canonicalTarget + sep) ? [canonicalRunDir] : []
+  // The scope comes from the marker prepare wrote, not from a flag: a scoped run hashed only its
+  // scope, so re-hashing the whole target would never match.
   const { files, internalSymlinks, externalSymlinks, excludedRunDirs } =
-    await enumerateSource(canonicalTarget, { extraExcluded })
+    await enumerateSource(canonicalTarget, { extraExcluded, scope: marker.scope ?? [] })
   // The legitimate run directory is declared above, so anything left here is an UNDECLARED
   // secaudit-run.json marker whose subtree was dropped from the audit on both sides of this
   // gate — the hashes would agree and we would certify a pruned corpus as pristine. Abort.
@@ -170,6 +194,14 @@ export async function publishArtifacts(options) {
 
   const reportData = validateReportData(JSON.parse(await readFile(reportDataPath, 'utf8')))
   const ledger = JSON.parse(await readFile(ledgerPath, 'utf8'))
+  if (!Array.isArray(ledger?.hunters) || ledger.hunters.length === 0) {
+    throw new Error('publish-artifacts: the ledger must list the hunters that ran in "hunters"')
+  }
+  const { problems } = await reconcileFindings({ runDir, stage: 'report', hunters: ledger.hunters })
+  if (problems.length > 0) {
+    throw new Error('publish-artifacts: the report does not match the audit evidence:\n- '
+      + problems.join('\n- '))
+  }
 
   // --- 3. Pristine: copy artifacts via .tmp siblings, rename only after each
   //        write succeeds, THEN prune the work tree. ---
@@ -197,11 +229,7 @@ export async function publishArtifacts(options) {
     artifacts: ['trace.md'],
   })
 
-  const cleanup = await pruneWorkExceptSast(work)
-  const state = cleanup.ok ? 'complete' : 'cleanup-incomplete'
-  await updateMarker(runDir, { state, cleanup })
-
-  return { ...summaryFor(dismissed.findings), state, cleanup }
+  return { ...summaryFor(dismissed.findings), ...await finishCleanup(work, runDir) }
 }
 
 function parseArgs(argv) {

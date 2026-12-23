@@ -8,7 +8,7 @@ folders.
 
 | Plugin | Description |
 |---|---|
-| [secaudit](plugins/secaudit/) | Agentic source-code security audit: Recon → Hunt → Challenge → Dedupe → Trace → report generation, plus a local triage workbench for the findings. Deterministic Node runtime, never mutates the target repo. |
+| [secaudit](plugins/secaudit/) | Agentic source-code security audit: Recon → Hunt → Challenge → Dedupe → Trace, with results on a local issues board. Never changes the audited repo. |
 | [robin](plugins/robin/) | Skills for the whole build: `blindspot-pass`, `strawman`, `interview-me`, `grilling`, `spec-explainer` and `html-plan` before implementation, `quiz-me` and `retro` after, and a Claude Code hook that keeps implementation notes during. |
 
 ## Install

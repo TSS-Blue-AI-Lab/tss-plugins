@@ -1,7 +1,7 @@
 ---
 name: secaudit-dedupe
 description: >-
-  Deduplication (Glasswing stage 5). Reads all challenged sast/*-results.md, carries
+  Deduplication. Reads all challenged sast/*-results.md, carries
   forward only DEFECT-tagged findings, and collapses findings that share a root cause
   into a single canonical record with a Variants list. Writes sast/deduped.md. Use to
   stop variant analysis from inflating the queue with duplicates before Trace/Report.
@@ -38,9 +38,13 @@ a location. `[NOT-A-DEFECT]` findings stay dropped, as before.
     ## Unsure (needs manual review)
 
     ### [UNSURE] Possible SSRF in webhook dispatcher (Jobs/WebhookSender.cs:88)
+    **Class:** ssrf
     **Challenge:** Destination host comes from a config value of unclear origin; cannot confirm if user-influenced.
 
 Rules:
+- Every record, DEFECT and UNSURE, names its `**Class:**`: the prefix of the results file it came from.
+- List every merged location under `**Variants:**` as an exact `path:line`, comma-separated. A
+  finding that is neither a record nor a listed variant counts as lost and blocks the report.
 - Preserve the `**Challenge:**` reason on the primary record.
 - Do not drop a distinct root cause just because it is the same attack class.
 - If there are zero DEFECT findings, write `sast/deduped.md` with `_No confirmed defects._` (still include the `## Unsure` section if any UNSURE findings exist).

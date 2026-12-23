@@ -29,7 +29,7 @@ const seeded = ingestRun(emptyStore(), {
 await writeStore(projectRoot, seeded)
 
 const call = (method, url, { body, headers = {} } = {}) => handleRequest({
-  method, url, headers: { origin, ...headers }, body, projectRoot, origin,
+  method, url, headers: { origin, host: '127.0.0.1:7777', ...headers }, body, projectRoot, origin,
   now: '2026-02-01T00:00:00Z',
 })
 
@@ -83,5 +83,19 @@ assert.equal(JSON.parse(ok.body).data.revision, persisted.revision)
 // Unknown issue and unknown route.
 assert.equal((await call('GET', '/api/issues/iss_nope')).status, 404)
 assert.equal((await call('GET', '/api/nothing')).status, 404)
+
+// DNS rebinding: a page on evil.example can point its own name at 127.0.0.1, which makes this
+// server same-origin to it. The browser still sends the name it used, so only loopback names pass.
+for (const host of ['evil.example', 'evil.example:7777', '127.0.0.1.evil.example', 'localhost@evil.example', '', undefined]) {
+  for (const url of ['/api/board', '/api/archive', '/api/runs', `/api/issues/${id}`]) {
+    const refused = await call('GET', url, { headers: { host, origin: undefined } })
+    assert.equal(refused.status, 403, `${host} ${url}`)
+    assert.equal(JSON.parse(refused.body).error.code, 'E_HOST')
+  }
+}
+// Loopback names pass on any port, so an SSH tunnel to the board still reads.
+for (const host of ['127.0.0.1:7777', 'localhost:7777', 'LOCALHOST:9000', '[::1]:7777']) {
+  assert.equal((await call('GET', '/api/board', { headers: { host, origin: undefined } })).status, 200, host)
+}
 
 console.log('issues-http-routes: ok')

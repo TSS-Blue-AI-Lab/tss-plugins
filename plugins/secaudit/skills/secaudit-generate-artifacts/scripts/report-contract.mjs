@@ -170,15 +170,19 @@ export function sortFindings(findings) {
 }
 
 export function summaryFor(findings) {
-  const counts = { confirmed: 0, refuted: 0, manualReview: 0, dismissed: 0 }
+  // manualReview = needsRuntimeTest + undecided: two different jobs for the reader.
+  const counts = { confirmed: 0, refuted: 0, manualReview: 0, needsRuntimeTest: 0, undecided: 0, dismissed: 0 }
   for (const finding of findings) {
     // A finding a human already dismissed is counted once, here, and nowhere else. Leaving it
     // in the actionable buckets as well is what makes a board look like it never shrinks.
     if (finding.suppressed) { counts.dismissed += 1; continue }
-    const { bucket } = classifyFinding(finding)
+    const { bucket, manualKind } = classifyFinding(finding)
     if (bucket === 'confirmed') counts.confirmed += 1
     else if (bucket === 'refuted') counts.refuted += 1
-    else counts.manualReview += 1
+    else {
+      counts.manualReview += 1
+      counts[manualKind === 'runtime-proof' ? 'needsRuntimeTest' : 'undecided'] += 1
+    }
   }
   return counts
 }

@@ -17,6 +17,9 @@ const RETIRED = [
   /secaudit-gapfill|gapfill-tasks|\bGapfill\b/i,
   /secaudit-feedback|feedback-tasks|phase\('Feedback'/i,
   /phase\('(Setup|Report|Harvest)'/i,
+  // One name for one thing: the issues board.
+  /\bworkbench\b/i,
+  /secaudit:issues`? dashboard/i,
 ]
 
 function collectFiles(relPath, isRoot = false) {

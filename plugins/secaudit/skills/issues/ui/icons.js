@@ -1,4 +1,4 @@
-// 18px line icons, copied from the approved prototype (output/secaudit-workbench.html:291).
+// 18px line icons, copied from the approved prototype.
 // Path data only: the SVG element is built with createElementNS in app.js so no markup string
 // is ever assigned into the DOM. The prototype's chevrons are the '‹' character, in the markup.
 export const ICONS = {
