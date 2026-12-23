@@ -34,6 +34,11 @@ write access can cause it and their text or code gets to the command. Platform s
 code: do not assume one that would block it, and name it in the evidence as the condition. For a
 changeable dependency the attacker is whoever controls it: REACHABLE when the job runs it.
 
+**AI features (`aifeatures`).** Assume the model does what the text in its context says: do not count a system
+prompt, an input filter or the model's own judgment as a barrier. REACHABLE when someone can put text in the
+context and code outside the model allows the harmful result. UNREACHABLE when they could already do the same
+without the model, or when code checks it. Name in the evidence whose text it is and what they gain.
+
 v0 scope: reachability WITHIN this repository. (Cross-repo tracing over a symbol index
 into consumer repositories is a later upgrade.)
 

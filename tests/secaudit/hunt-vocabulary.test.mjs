@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'plugins', 'secaudit')
-const HUNTERS = ['businesslogic','cicd','crypto','fileupload','graphql','hardcodedsecrets','idor','jwt','missingauth','pathtraversal','rce','sqli','ssrf','ssti','xss','xxe']
+const HUNTERS = ['aifeatures','businesslogic','cicd','crypto','fileupload','graphql','hardcodedsecrets','idor','jwt','missingauth','pathtraversal','rce','sqli','ssrf','ssti','xss','xxe']
 
 // Bracketed hunt-verdict tags that must NOT survive in any Hunter SKILL.md.
 const FORBIDDEN = [

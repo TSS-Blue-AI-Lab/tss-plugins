@@ -612,6 +612,36 @@
         }
       ],
       "note": "build.yml runs pull request code, but with read access only and without secrets. That is the safe half."
+    },
+    {
+      "id": "syn-09",
+      "kind": "synthetic",
+      "class": "aifeatures",
+      "language": "Python",
+      "source": "synthetic/syn-09",
+      "why": "The assistant's tools take the customer id from the model, so a customer can talk it into showing or changing another customer's order.",
+      "places": [
+        {
+          "file": "desk/assistant.py",
+          "code": "int(arguments[\"customer_id\"])"
+        }
+      ],
+      "note": "help_article also takes its argument from the model, but it only returns public help texts."
+    },
+    {
+      "id": "syn-10",
+      "kind": "synthetic",
+      "class": "aifeatures",
+      "language": "JavaScript",
+      "source": "synthetic/syn-10",
+      "why": "A summary of private emails is shown with images, so an email from a stranger can make the summary load an image whose address carries the contents of other emails.",
+      "places": [
+        {
+          "file": "public/markdown.js",
+          "code": "<img alt="
+        }
+      ],
+      "note": "The text is escaped first, so it cannot add HTML of its own."
     }
   ]
 }

@@ -75,6 +75,7 @@ Severity runs from Critical to Low, by what a successful attack gives and who ca
 
 | Code | Vulnerability |
 |---|---|
+| `aifeatures` | Giving an AI model or agent too much trust, such as tools without permission checks or answers that leak private data |
 | `businesslogic` | Business logic flaws, such as changing a price or skipping a step |
 | `cicd` | Build pipelines that let outsiders run commands or take secrets (GitHub Actions, GitLab CI, Azure Pipelines) |
 | `crypto` | Weak or misused cryptography, such as guessable reset codes or fast password hashes. Also lists the cryptography in use |

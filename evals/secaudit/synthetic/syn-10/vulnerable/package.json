@@ -1,0 +1,1 @@
+{ "name": "inbox-digest", "version": "0.6.0", "type": "module", "scripts": { "start": "node src/server.js" }, "dependencies": { "express": "^5.1.0", "express-session": "^1.18.2" } }
