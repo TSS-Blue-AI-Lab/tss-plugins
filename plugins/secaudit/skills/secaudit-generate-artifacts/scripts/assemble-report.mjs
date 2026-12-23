@@ -51,14 +51,17 @@ function withTraceLines(lines, answered) {
 function dedupedParts(body) {
   const [before, after = ''] = body.replace(TRACE_LINE, '\0').replace(/^\0.*\n?/gm, '').split('**Variants:**')
   const end = after.search(/\n\s*\*\*|\*\*Challenge:/)
-  const variants = (end < 0 ? after : after.slice(0, end)).split(/[,\n]/)
+  const variants = (end < 0 ? after : after.slice(0, end)).split(/[,;\n]/)
     .map(item => item.replace(/^\s*[-*]\s+/, '').trim()).filter(item => item && !/^none\.?$/i.test(item))
   const reason = (before + (end < 0 ? '' : after.slice(end)))
     .replace(/\*\*Class:\*\*[\s`]*[a-z]+`?/, '').replace('**Challenge:**', '').trim()
   // "idor@src/a.js:5" is the same flaw as another hunter saw it; the rest are more places of this class.
   const parsed = variants.map(item => {
-    const [, cls, at] = item.match(/^`?([a-z]+)@(.+?)`?$/) ?? []
-    return ALL_HUNTERS.includes(cls) ? { class: cls, at } : item
+    const [, cls, place] = item.replaceAll('`', '').match(/^(?:([a-z]+)@)?(.+)$/) ?? []
+    // Only the place: Dedupe may add "./", a line range or a note.
+    const at = place?.match(/^(?:\.\/)?(.+?:\d+)/)?.[1] ?? place
+    if (!cls) return at ?? item
+    return ALL_HUNTERS.includes(cls) ? { class: cls, at } : cls + '@' + at
   })
   return {
     reason,

@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import assert from 'node:assert'
-import { readTraceDetails } from '../../plugins/secaudit/skills/secaudit-generate-artifacts/scripts/attack-path.mjs'
+import { isNetworkPath, readTraceDetails } from '../../plugins/secaudit/skills/secaudit-generate-artifacts/scripts/attack-path.mjs'
 
 const root = mkdtempSync(join(tmpdir(), 'secaudit path-'))
 const work = join(root, 'work')
@@ -45,6 +45,11 @@ for (const bad of ['src/a.js:4', 'src/a.js:0', 'src/a.js', 'src:1', 'src/none.js
   assert.equal(await at(bad), null, String(bad))
 }
 assert.match((await read({ path: [{ step: 's', at: 'src/none.js:1' }] })).warnings.join(), /src\/none\.js:1/)
+
+// On Windows, looking up a network path contacts that server, so it is refused before any file access.
+for (const share of ['\\\\host\\share\\x.js', '//host/share/x.js', '\\/host/x.js']) assert.ok(isNetworkPath(share), share)
+assert.ok(!isNetworkPath('src/a.js') && !isNetworkPath('/work/src/a.js') && !isNetworkPath('C:\\work\\a.js'))
+assert.equal(await at('\\\\host\\share\\x.js:1'), null)
 
 // Without a usable path the reason still stands.
 for (const path of [undefined, 'a → b', [], [{ at: 'src/a.js:1' }], [null], [{ step: 'fine' }, { step: ' ' }]]) {

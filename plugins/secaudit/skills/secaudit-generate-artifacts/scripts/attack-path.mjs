@@ -4,15 +4,21 @@
 import { readFile, realpath, stat } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
 
-const clean = value => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '')
+// One line, without the bold marks of a "**Label:**": deduped.md is parsed by those, and this text can
+// quote the audited code.
+const clean = value => (typeof value === 'string'
+  ? value.replace(/\s+/g, ' ').replace(/\*{2,}(?=\s*[A-Za-z][\w ]*:)/g, '').trim()
+  : '')
 const PLACE = /^`?(.+?):(\d+)(?:-\d+)?`?$/
 const NO_CONDITION = /^(none|n\/a|null)?\.?$/i
+export const isNetworkPath = path => /^[\\/]{2}/.test(path)
 const inside = (dir, path) => path.startsWith(dir + sep)
 
 async function sourcePlace(value, work) {
   const [, file, number] = clean(value).match(PLACE) ?? []
   const line = Number(number)
-  if (!file || line < 1) return null
+  // Windows would contact the named server just to look the path up.
+  if (!file || line < 1 || isNetworkPath(file)) return null
   try {
     const root = await realpath(work)
     // Links are followed first, so one that leaves the copy is seen for what it is.

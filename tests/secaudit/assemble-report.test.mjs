@@ -140,6 +140,35 @@ for (const [verdicts, expected] of [
   assert.deepEqual((await assemble(runDir)).problems, [])
 }
 
+// Code under audit can contain the labels these files are parsed by. Quoted in an answer, they must not
+// change the record, on the first run or the next.
+for (const label of ['Class:** foo', 'Class:** xss', 'Variants:** x', 'Challenge:** x', 'Trace:** UNREACHABLE']) {
+  for (const stars of ['**', '****']) {
+    const text = 'prints ' + stars + label
+    const { runDir, sast, report } = makeRun({
+      verdicts: change(reachable, { path: [{ step: text }], condition: text, evidence: text }),
+    })
+    edit(join(sast, 'deduped.md'), t => t.replace('**Variants:** none', '**Variants:** src/a.js:1'))
+    for (const round of [1, 2]) {
+      assert.deepEqual((await assemble(runDir)).problems, [], `${text}, run ${round}`)
+      const found = report().findings.find(f => f.condition)
+      assert.equal(found.class, defects[reachable].class)
+      assert.deepEqual(report().findings.find(f => f.path === defects[0].path).alsoAt, ['src/a.js:1'])
+    }
+  }
+}
+
+// Dedupe writes places in more than one way; the report lists them in one.
+{
+  const { runDir, sast, report } = makeRun()
+  edit(join(sast, 'deduped.md'), t => t.replace('**Variants:** none',
+    '**Variants:** `src/a.js:3`; ./src/a.js:4, src/b.js:2-3 (same helper), `idor@./src/c.js:5`'))
+  assert.deepEqual((await assemble(runDir)).problems, [])
+  const found = report().findings.find(f => f.path === defects[0].path)
+  assert.deepEqual(found.alsoAt, ['src/a.js:3', 'src/a.js:4', 'src/b.js:2'])
+  assert.deepEqual(found.alsoFoundAs, [{ class: 'idor', at: 'src/c.js:5' }])
+}
+
 // Two findings with the same title at the same place are both kept.
 {
   const { runDir, sast, report } = makeRun()
