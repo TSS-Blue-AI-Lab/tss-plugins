@@ -234,11 +234,10 @@ First check the published report. The agent that wrote it read text from the aud
 report a success the script never achieved. `<verdicts>` comes from the workflow result, unchanged:
 
 ```
-node "<PLUGIN_ROOT>/skills/secaudit-generate-artifacts/scripts/verify-artifacts.mjs" --run-dir "<runDir>" --verdicts "<verdicts>"
+node "<PLUGIN_ROOT>/skills/secaudit-generate-artifacts/scripts/verify-artifacts.mjs" --run-dir "<runDir>" --verdicts "<verdicts>" --project "<projectRoot>"
 ```
 
-If it exits non-zero, the audit failed: name the `missing` files and the `changed` verdicts, send no
-result table, do not update the board, and stop.
+If it exits non-zero, the audit failed: name the `missing` files and the `problems`, send no result table, do not update the board, and stop.
 
 Only after it succeeds, bring the issues board up to date, so the message below can say what changed:
 

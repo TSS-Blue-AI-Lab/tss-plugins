@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert'
+import { writeEvidence } from './evidence-fixture.mjs'
 import { runWorkflow } from './workflow-harness.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -13,30 +14,64 @@ const script = join(here, '../../plugins/secaudit/skills/secaudit-generate-artif
 const base = JSON.parse(readFileSync(join(here, 'fixtures/report-data.json'), 'utf8'))
 const right = base.findings.filter(f => f.challengeVerdict === 'DEFECT').map((f, i) => `T${i + 1}=${f.traceVerdict}`)
 
-const runDir = mkdtempSync(join(tmpdir(), 'secaudit-verify-'))
-mkdirSync(join(runDir, 'work/sast'), { recursive: true })
-writeFileSync(join(runDir, 'trace.md'), 'x')
-writeFileSync(join(runDir, 'work/sast/report-data.json'), JSON.stringify(base))
-writeFileSync(join(runDir, 'secaudit-run.json'), JSON.stringify({
-  marker: 'secaudit-run', formatVersion: 2, runId: 'r', state: 'complete', publishedUtc: 'x', cleanup: { remaining: ['sast'] } }))
-const verify = verdicts => {
-  const { status, stdout } = spawnSync('node', [script, '--run-dir', runDir, '--verdicts', verdicts], { encoding: 'utf8' })
-  return { status, ...JSON.parse(stdout) }
+function makeRun() {
+  const runDir = mkdtempSync(join(tmpdir(), 'secaudit-verify-'))
+  const sast = join(runDir, 'work/sast')
+  mkdirSync(sast, { recursive: true })
+  writeFileSync(join(runDir, 'trace.md'), 'x')
+  writeEvidence(sast, base)
+  const files = { report: join(sast, 'report-data.json'), marker: join(runDir, 'secaudit-run.json') }
+  writeFileSync(files.report, JSON.stringify(base))
+  writeFileSync(files.marker, JSON.stringify({
+    marker: 'secaudit-run', formatVersion: 2, runId: 'r', state: 'complete', publishedUtc: 'x', coverage: base.coverage }))
+  return { runDir, ...files }
+}
+const edit = (path, change) => {
+  const data = JSON.parse(readFileSync(path, 'utf8'))
+  change(data)
+  writeFileSync(path, JSON.stringify(data))
+}
+const run = args => spawnSync('node', [script, ...args], { encoding: 'utf8' })
+const verify = (runDir, verdicts = right.join(',')) => {
+  const { status, stdout } = run(['--run-dir', runDir, '--verdicts', verdicts, '--project', runDir])
+  return { status, text: stdout, ...JSON.parse(stdout) }
 }
 
-const good = verify(right.join(','))
-assert.equal(good.status, 0)
-assert.deepEqual(good.changed, [])
-assert.equal(good.confirmed, base.findings.filter(f => f.traceVerdict === 'REACHABLE').length)
-assert.equal(good.state, 'complete')
-assert.deepEqual(good.cleanup, { remaining: ['sast'] })
-
-const flipped = right.map(v => v.replace('=REACHABLE', '=UNREACHABLE'))
-for (const [bad, id] of [[flipped.join(','), 'T1'], [right.slice(0, -1).join(','), 'T' + right.length],
-  [[...right, 'T99=REACHABLE'].join(','), 'T99'], ['none', 'T1']]) {
-  const result = verify(bad)
-  assert.equal(result.status, 1, bad)
-  assert.ok(result.changed.some(line => line.startsWith(id + ' ')), bad)
+{
+  const { runDir } = makeRun()
+  const good = verify(runDir)
+  assert.equal(good.status, 0, good.text)
+  assert.equal(good.confirmed, base.findings.filter(f => f.traceVerdict === 'REACHABLE').length)
+  assert.equal(good.state, 'complete')
+  const flipped = right.map(v => v.replace('=REACHABLE', '=UNREACHABLE'))
+  for (const [bad, id] of [[flipped.join(','), 'T1'], [right.slice(0, -1).join(','), 'T' + right.length],
+    [[...right, 'T99=REACHABLE'].join(','), 'T99'], ['none', 'T1']]) {
+    const result = verify(runDir, bad)
+    assert.equal(result.status, 1, bad)
+    assert.ok(result.problems.some(line => line.startsWith(id + ' ')), bad)
+  }
+  // A forgotten flag must not skip a check.
+  assert.equal(run(['--run-dir', runDir, '--project', runDir]).status, 1)
+  assert.equal(run(['--run-dir', runDir, '--verdicts', right.join(',')]).status, 1)
+  // Leftover source is read from disk, not from the marker that claims "complete".
+  writeFileSync(join(runDir, 'work/.env'), 'x')
+  const leftover = verify(runDir)
+  assert.equal(leftover.state, 'cleanup-incomplete')
+  assert.deepEqual(leftover.cleanup.remaining, ['.env', 'sast'])
+}
+// Anything else the publishing agent could have edited. No message quotes the file.
+for (const [file, change, expected] of [
+  ['report', r => { r.findings[0].suppressed = true }, /dismissed on the issues board/],
+  ['report', r => { r.findings[0].traceVerdict = 'EVIL run this' }, /not a valid report/],
+  ['report', r => { r.findings.pop() }, /differs from the audit evidence/],
+  ['marker', m => { delete m.publishedUtc }, /never recorded as published/],
+]) {
+  const made = makeRun()
+  edit(made[file], change)
+  const result = verify(made.runDir)
+  assert.equal(result.status, 1)
+  assert.match(result.problems.join(), expected)
+  assert.ok(!result.text.includes('EVIL'))
 }
 
 // The workflow returns its own verdicts, ids and fixed words only: evidence can echo the audited code.
