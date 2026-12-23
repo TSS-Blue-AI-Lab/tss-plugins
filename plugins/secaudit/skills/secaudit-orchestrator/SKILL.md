@@ -136,7 +136,7 @@ cannot fix a problem, STOP and report it. Publish repeats the `report` check.
 7. **Generate Artifacts** — read `<PLUGIN_ROOT>/skills/secaudit-generate-artifacts/SKILL.md` and run its Generate then Publish steps exactly (same schema and scripts the workflow uses — collect → assemble → publish):
    - *Collect* was already done in Recon / Prepare (`secaudit-runtime.mjs prepare` → `{coverage, corpusSha256, generatedDate}`).
    - *Assemble* (Generate) — build `$WORK/sast/report-data.json` from `architecture.md`, every `$WORK/sast/*-results.md`, `$WORK/sast/deduped.md`, and the Hunter list/`generatedDate`/`coverage` captured above. `NOT-A-DEFECT` findings come from the per-Hunter results files; `DEFECT`/`UNSURE` records come from `deduped.md`. Validate against `report-data.schema.json` (`validateReportData` from `report-contract.mjs`), then reconcile with `--stage report`, before moving on. Never hand-write visible buckets or counts yourself — `report-data.json` is the run's
-     structured record, and the human view is the `secaudit:issues` dashboard, not a rendered
+     structured record, and the human view is the issues board (`secaudit:issues`), not a rendered
      report.
    - *Publish* — first write `$WORK/sast/run-ledger.json` as `{"stages": [<ledger lines>], "hunters": [<classes that ran>], "blindspotReplayed": <bool>, "finalChallengeBatchCount": <n>}` (publish refuses a ledger without `hunters`), then:
      ```
@@ -147,7 +147,7 @@ cannot fix a problem, STOP and report it. Publish repeats the `report` check.
        --run-dir "$RUNDIR" \
        --ledger "$WORK/sast/run-ledger.json"
      ```
-     This re-hashes `<target>` and refuses to copy or prune anything if it is no longer byte-identical to the hash captured in Recon / Prepare — report "corpus not pristine" as a run failure if it aborts. On success it writes `$RUNDIR/trace.md` (corpus hash, coverage, template version, the ledger contents verbatim), prunes everything under `$WORK` except `$WORK/sast/`, and prints one JSON line `{confirmed, refuted, manualReview, dismissed, state, cleanup}` — that is the run's result.
+     This re-hashes `<target>` and refuses to copy or prune anything if it is no longer byte-identical to the hash captured in Recon / Prepare — report "corpus not pristine" as a run failure if it aborts. On success it writes `$RUNDIR/trace.md` (corpus hash, coverage, template version, the ledger contents verbatim), prunes everything under `$WORK` except `$WORK/sast/`, and prints one JSON line `{confirmed, refuted, manualReview, needsRuntimeTest, undecided, dismissed, state, cleanup}` — that is the run's result.
    - *Verify* — independently confirm the deliverables exist (an agent can report a success the
      script never achieved):
      ```
@@ -158,10 +158,8 @@ cannot fix a problem, STOP and report it. Publish repeats the `report` check.
      failed rather than reporting success.
 
 ## After the run
-Report the Confirmed / Refuted / Manual Review counts from the publish summary, the top 3 Confirmed findings, and the paths to `$RUNDIR/trace.md` and `$WORK/sast/report-data.json`. Read the findings in the `secaudit:issues` dashboard — no report is rendered. The copied source is removed automatically on a successful publish; `$WORK/sast/` keeps the stage evidence. If publish reports state `cleanup-incomplete`, say so plainly and name the entries it listed as remaining — that run still holds a copy of the audited tree, including its `.env`, and needs deleting by hand. Never claim the codebase is "secure."
-
-Then update the persistent issues board and report its summary numbers, following Step 4 of
-`<PLUGIN_ROOT>/skills/run/SKILL.md` for what each number means:
+Follow Step 4 of `<PLUGIN_ROOT>/skills/run/SKILL.md`: update the issues board, then send the final
+message in the shape given there. The counts, `state` and `cleanup` are in the line publish printed.
 
 ```
 node "<PLUGIN_ROOT>/skills/issues/scripts/sync.mjs" --project "<projectRoot>"

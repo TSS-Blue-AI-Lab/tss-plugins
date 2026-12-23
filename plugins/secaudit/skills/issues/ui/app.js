@@ -1,10 +1,10 @@
-// The Workbench client. Two rules run through all of it:
+// The issues board client. Two rules run through all of it:
 //  - Report content reaches the DOM through textContent, never markup. It is untrusted output
 //    from an audit of someone else's repository.
 //  - A card only moves after the server confirms the move. An optimistic card that silently
 //    failed to save is worse than a slow one.
-// Structure, class names and copy come from the approved prototype
-// (output/secaudit-workbench.html); the data behind them is the real issue store.
+// Structure, class names and copy come from the approved prototype;
+// the data behind them is the real issue store.
 import { ICONS } from './icons.js'
 
 const LABELS = {
@@ -291,7 +291,7 @@ function render() {
 // --- Interactions -----------------------------------------------------------------------
 // The same table the store enforces, restated for the drop target so an illegal drag is
 // refused before a request is made — and refused with the same message the API would give.
-// Copied from the prototype's canMove (output/secaudit-workbench.html:318): any move among the
+// Copied from the prototype's canMove: any move among the
 // three board columns EXCEPT inbox -> done, which would put a finding in Done that no human
 // ever confirmed.
 const ALLOWED_DROPS = {

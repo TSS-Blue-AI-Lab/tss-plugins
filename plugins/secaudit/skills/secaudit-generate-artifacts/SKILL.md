@@ -1,12 +1,12 @@
 ---
 name: secaudit-generate-artifacts
 description: >-
-  Generate Artifacts (final Glasswing stage). Assembles a schema-validated
+  Generate Artifacts (final stage). Assembles a schema-validated
   report-data.json from architecture.md, every *-results.md, deduped.md, and the
   run's Hunter list/date/coverage, then publishes trace.md into the run directory via
   publish-artifacts.mjs after re-verifying the source corpus is still pristine. No
   report is rendered — report-data.json is the run's structured record and the
-  secaudit:issues dashboard is the human view. Deterministic reshape — the model only
+  secaudit:issues board is the human view. Deterministic reshape — the model only
   assembles facts, it never hand-writes visible buckets or counts. Replaces the old
   free-form sast-report skill and the Harvest stage.
 ---
@@ -29,7 +29,7 @@ well as every target/work/run path — any of them may contain spaces.
 
 ## Generate
 Owns assembly and validation. The run produces structured findings and a provenance trace;
-the human view is the `secaudit:issues` dashboard, which reads `report-data.json`.
+the human view is the issues board (`secaudit:issues`), which reads `report-data.json`.
 
 1. Assemble `report-data.json` from `architecture.md`, every `*-results.md`, `deduped.md`,
    the supplied Hunter list/date/coverage, and the trace decisions. `NOT-A-DEFECT` findings
@@ -39,7 +39,7 @@ the human view is the `secaudit:issues` dashboard, which reads `report-data.json
 2. Compute each `finding.id` with `findingId(finding)` from `report-contract.mjs` (a
    deterministic sha256-based key over class/path/line/title) — never invent a sequential or
    bucket-prefixed ID scheme; `report-contract.mjs` rejects any `id` that doesn't match.
-   Display order is not your job either: the dashboard sorts each bucket by descending
+   Display order is not your job either: the issues board sorts each bucket by descending
    severity, then class, title, path, and line via `sortFindings()` from
    `report-contract.mjs`.
 3. Preserve the two Manual Review sub-statuses — `runtime-proof` (Trace `NEEDS-PROOF`) and
@@ -94,4 +94,4 @@ at Recon Prepare. It also refuses a report that does not match the stage evidenc
 without the `hunters` that ran. Running it again after a success changes nothing and prints the
 original result. On success it writes `<runDir>/trace.md` (corpus hash, coverage, template version, and the ledger file's
 contents verbatim), and prunes everything under `<work>` except `<work>/sast/`. It prints
-one JSON line `{confirmed, refuted, manualReview, dismissed, state, cleanup}` — that line is the stage result.
+one JSON line `{confirmed, refuted, manualReview, needsRuntimeTest, undecided, dismissed, state, cleanup}` — that line is the stage result.

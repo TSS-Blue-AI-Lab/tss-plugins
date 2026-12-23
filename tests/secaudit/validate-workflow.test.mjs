@@ -44,7 +44,7 @@ for (const required of [
   'blindspotSweep',
   'hunters',
 ]) assert.match(src, new RegExp(required), `workflow must reference '${required}'`)
-// The rendered report is retired: the dashboard is the human view. Asserted gone so a
+// The rendered report is retired: the issues board is the human view. Asserted gone so a
 // reintroduced render stage fails the suite rather than quietly coming back.
 assert.ok(!/render-report|artifacts:render/.test(src), 'workflow must not run a report renderer')
 
@@ -187,6 +187,17 @@ const ALL = [
   assert.match(promptFor(calls, 'recon:map'), /\/plugin\/skills\/sast-analysis\/SKILL\.md/,
     'agent prompts resolve skills under the passed-in pluginRoot')
   assert.match(promptFor(calls, 'hunt:sqli'), /\/plugin\/skills\/sast-hunter-sqli\/SKILL\.md/)
+}
+
+// B0b. The launcher's final message needs everything publish printed. A dropped `state` would hide
+// a leftover copy of the audited source, secrets included.
+{
+  const published = { confirmed: 1, refuted: 2, manualReview: 3, needsRuntimeTest: 2, undecided: 1,
+    dismissed: 4, state: 'cleanup-incomplete', cleanup: { remaining: ['.env', 'sast'] } }
+  const { result } = await runWorkflow({
+    reply: ({ label }) => (label === 'artifacts:publish' ? published : undefined),
+  })
+  for (const [key, value] of Object.entries(published)) assert.deepStrictEqual(result[key], value, key)
 }
 
 // B1. Every prepared-run input is validated for SHAPE, not just presence: '' and a wrong type are

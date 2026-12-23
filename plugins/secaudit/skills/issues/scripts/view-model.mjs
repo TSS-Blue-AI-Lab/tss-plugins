@@ -4,7 +4,7 @@
 // without a browser.
 
 // Mirrors issue-store.mjs' transition table, which in turn follows the mockup's detail actions
-// (output/secaudit-workbench.html:323): the primary action per state, plus False positive
+//: the primary action per state, plus False positive
 // everywhere except the archive itself. Deriving the buttons from the same rules the store
 // enforces is what stops the UI from offering a move that will be rejected on click.
 const ALLOWED = {

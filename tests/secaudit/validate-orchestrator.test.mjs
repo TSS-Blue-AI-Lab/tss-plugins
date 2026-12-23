@@ -16,7 +16,7 @@ for (const script of ['secaudit-runtime.mjs', 'publish-artifacts.mjs', 'verify-a
     `${script} is invoked plugin-root relative`,
   )
 }
-// The rendered report is retired: the dashboard is the human view. Asserted gone so a
+// The rendered report is retired: the issues board is the human view. Asserted gone so a
 // reintroduced renderer fails the suite rather than quietly coming back.
 assert.ok(!/render-report/.test(book), 'the runbook must not invoke a report renderer')
 

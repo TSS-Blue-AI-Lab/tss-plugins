@@ -1,6 +1,6 @@
 interface:
   display_name: secaudit issues
-  short_description: Open the secaudit Workbench issue board locally (explicit-only).
+  short_description: Open the secaudit issues board locally (explicit-only).
 
 policy:
   # This starts a long-lived local HTTP server bound to loopback and serving the project's

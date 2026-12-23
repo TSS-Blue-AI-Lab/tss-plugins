@@ -1,7 +1,7 @@
 ---
 name: secaudit-blindspot-sweep
 description: >-
-  Blindspot Sweep (Glasswing stage 4). Reads the hunters' own
+  Blindspot Sweep. Reads the hunters' own
   ## Coverage self-reports in sast/*-results.md (Covered / Not covered / Shallow)
   against sast/architecture.md, and emits a targeted list of re-queued hunt tasks to
   sast/blindspot-tasks.md for the high-risk areas the first Hunt round skipped or only

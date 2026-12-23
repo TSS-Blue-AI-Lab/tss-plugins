@@ -1,6 +1,6 @@
 // tests/secaudit/issues-ui-parity.test.mjs
 // Guards the measurable half of the approved design. The visual half is checked by hand in
-// Task 6 against output/secaudit-workbench.html — this file catches silent drift in the
+// Task 6 against the approved prototype — this file catches silent drift in the
 // numbers and in the non-negotiable security properties of the page.
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'

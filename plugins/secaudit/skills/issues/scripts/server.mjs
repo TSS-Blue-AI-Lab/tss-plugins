@@ -70,7 +70,7 @@ export async function startServer({ projectRoot, port = 0 }) {
       const asset = resolveAsset(path)
       if (!asset) {
         res.writeHead(403, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8' })
-        res.end('refused: that path is outside the dashboard asset directory')
+        res.end('refused: that path is outside the issues board asset directory')
         return
       }
       const content = await readFile(asset).catch(() => null)

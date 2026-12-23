@@ -1,6 +1,6 @@
 export const meta = {
   name: 'secaudit',
-  description: 'Deterministic Glasswing security code-audit over the secaudit SKILL.md skills (Recon → Hunt → Challenge → [Blindspot Sweep] → Dedupe → Trace → Generate Artifacts). Source-hunt only; SCA is a separate standalone skill.',
+  description: 'The full secaudit security audit of a source repository (Recon → Hunt → Challenge → [Blindspot Sweep] → Dedupe → Trace → Generate Artifacts). Start it with the secaudit:run skill. Does not scan dependencies.',
   phases: [
     { title: 'Recon' },
     { title: 'Hunt' },
@@ -446,7 +446,7 @@ await traceDefects()
 // free-form Report + Harvest stages). The model only ASSEMBLES facts into report-data.json
 // (never hand-writes buckets or counts); publish-artifacts.mjs is a deterministic Node CLI the
 // agent runs via bash, mirroring how the old Harvest agent ran bash commands and returned
-// parsed JSON. No report is rendered — the human view is the secaudit:issues dashboard. ----
+// parsed JSON. No report is rendered — the human view is the issues board (secaudit:issues). ----
 phase('Generate Artifacts')
 
 const assembled = await robustAgent(
@@ -474,12 +474,15 @@ const runLedger = {
 const artifactSummary = await robustAgent(
   `First write "${work}/sast/run-ledger.json" with EXACTLY this JSON content (formatting may differ, values must not): ${JSON.stringify(runLedger)}\n` +
   `Then run: node "${SKILLS}/secaudit-generate-artifacts/scripts/publish-artifacts.mjs" --target "${target}" --expected-hash "${corpusSha256}" --work "${work}" --run-dir "${runDir}" --ledger "${work}/sast/run-ledger.json"\n` +
-  `This re-verifies the target corpus is still pristine (byte-identical to before the run) before copying anything — if it is not, the command aborts with "corpus not pristine" and throws; do not continue past that. On success it prints one JSON line {confirmed, refuted, manualReview, dismissed, state, cleanup} — parse it and return {confirmed, refuted, manualReview, dismissed} exactly. It is safe to run again: a run that already published prints its original result. \`dismissed\` counts findings a human already marked false positives in an earlier audit; they are not actionable results.`,
+  `This re-verifies the target corpus is still pristine (byte-identical to before the run) before copying anything — if it is not, the command aborts with "corpus not pristine" and throws; do not continue past that. On success it prints one JSON line {confirmed, refuted, manualReview, needsRuntimeTest, undecided, dismissed, state, cleanup} — parse it and return those fields exactly. It is safe to run again: a run that already published prints its original result. \`dismissed\` counts findings a human already marked false positives in an earlier audit; they are not actionable results.`,
   { label: 'artifacts:publish', phase: 'Generate Artifacts', schema: {
-    type: 'object', required: ['confirmed', 'refuted', 'manualReview', 'dismissed'],
+    type: 'object', required: ['confirmed', 'refuted', 'manualReview', 'needsRuntimeTest', 'undecided', 'dismissed', 'state', 'cleanup'],
     properties: {
       confirmed: { type: 'integer' }, refuted: { type: 'integer' }, manualReview: { type: 'integer' },
-      dismissed: { type: 'integer' },
+      needsRuntimeTest: { type: 'integer' }, undecided: { type: 'integer' }, dismissed: { type: 'integer' },
+      state: { type: 'string' },
+      cleanup: { type: 'object', required: ['remaining'],
+        properties: { remaining: { type: 'array', items: { type: 'string' } } } },
     },
   } },
 )
@@ -513,6 +516,11 @@ return {
   confirmed: artifactSummary.confirmed,
   refuted: artifactSummary.refuted,
   manualReview: artifactSummary.manualReview,
+  needsRuntimeTest: artifactSummary.needsRuntimeTest,
+  undecided: artifactSummary.undecided,
+  dismissed: artifactSummary.dismissed,
+  state: artifactSummary.state,
+  cleanup: artifactSummary.cleanup,
   hunterCount: HUNTERS.length,
   blindspotSweep,
   traceBatch,

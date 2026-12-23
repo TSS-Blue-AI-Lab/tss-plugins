@@ -264,7 +264,7 @@ export async function prepare(options) {
     skippedExternalSymlinks: externalSymlinks,
   })
   // A default run lives under <projectRoot>/.secaudit/runs and is rediscoverable by walking the
-  // filesystem. An explicitly placed one is not — if it is not indexed now, the dashboard will
+  // filesystem. An explicitly placed one is not — if it is not indexed now, the issues board will
   // never learn it existed.
   if (!isDefaultRunDir) {
     const { registerRun } = await import('../../issues/scripts/run-catalog.mjs')

@@ -1,7 +1,7 @@
 ---
 name: secaudit-dedupe
 description: >-
-  Deduplication (Glasswing stage 5). Reads all challenged sast/*-results.md, carries
+  Deduplication. Reads all challenged sast/*-results.md, carries
   forward only DEFECT-tagged findings, and collapses findings that share a root cause
   into a single canonical record with a Variants list. Writes sast/deduped.md. Use to
   stop variant analysis from inflating the queue with duplicates before Trace/Report.

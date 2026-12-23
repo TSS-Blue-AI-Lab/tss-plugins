@@ -1,7 +1,7 @@
 ---
 name: secaudit-trace
 description: >-
-  Reachability trace (Glasswing stage 6). For each deduped DEFECT in sast/deduped.md,
+  Reachability trace. For each deduped DEFECT in sast/deduped.md,
   traces from a real external entry point to the sink and decides whether
   attacker-controlled input actually reaches the bug from outside the system. Tags
   each REACHABLE / UNREACHABLE / NEEDS-PROOF in place. v0 = intra-repo reachability.
