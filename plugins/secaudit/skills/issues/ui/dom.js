@@ -67,7 +67,8 @@ export function table({ columns, rows }) {
     heading.scope = 'row'
     return el('tr', '', heading, ...rest.map(cell => el('td', '', cell)))
   })
-  return el('table', 'table', el('thead', '', el('tr', '', ...headings)), el('tbody', '', ...lines))
+  return el('div', 'table scrolls',
+    el('table', '', el('thead', '', el('tr', '', ...headings)), el('tbody', '', ...lines)))
 }
 
 // Title and place of a finding, as the first cell of a table row.

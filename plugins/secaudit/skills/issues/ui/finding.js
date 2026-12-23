@@ -99,9 +99,9 @@ function factList(issue, { firstSeenUtc, seenIn, runCount }) {
 export async function renderFinding(app, view) {
   const { revision, issue, allowedActions, facts } = await app.api('/api/issues/' + view.issueId)
   app.state.revision = revision
-  return el('div', 'finding',
+  return el('div', 'opened finding',
     topBar(app, queueNav(app, view)),
-    el('div', 'finding-grid',
+    el('div', 'finding-grid scrolls',
       el('article', '', header(app, issue),
         ...findingSections(issue).map(section),
         history(issue.events)),

@@ -1,5 +1,8 @@
 /* The false positives page and the hunters pages. Shared parts are in app.css. */
 
+/* Holds the table, which scrolls. */
+.results { display: flex; flex-direction: column; min-height: 0; }
+
 /* False positives: the controls sit beside the title, the subtitle keeps the full width. */
 .closed-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 32px; }
 .closed-head .page-head-text { display: contents; }
@@ -16,7 +19,9 @@
 .closed-by { color: var(--ink); }
 .reason { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 
-/* All hunters */
+/* All hunters: the scrolling part reaches the window's edges, so no card or focus ring is cut off. */
+.hunter-groups { display: flex; flex-direction: column; gap: 28px; margin: -4px -40px -48px; padding: 4px 40px 48px; }
+.hunter-groups > * { flex: none; }
 .hunter-group { display: flex; flex-direction: column; gap: 12px; }
 .hunter-group h2 { color: var(--ink); font-size: 18px; font-weight: 600; }
 .hunter-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }

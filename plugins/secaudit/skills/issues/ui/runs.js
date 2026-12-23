@@ -107,6 +107,6 @@ export async function renderRunDetail(app, view) {
       ],
       rows: run.cards.map(card => findingRow(app, card)),
     })
-  return el('div', 'run-page', topBar(app),
+  return el('div', 'opened', topBar(app),
     el('div', 'run-body', el('h1', '', titleOf(run, formatLongDate)), factList(run, app.state.hunters), findings))
 }

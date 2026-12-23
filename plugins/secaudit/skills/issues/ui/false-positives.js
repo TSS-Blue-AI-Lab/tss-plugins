@@ -42,7 +42,7 @@ export async function renderFalsePositives(app, view) {
   }
   // Kept on the view: going back restores it, opening the page from the sidebar makes a new view.
   view.filter ??= { query: '', closedBy: 'all' }
-  const results = el('div')
+  const results = el('div', 'results')
   const fill = () => {
     const shown = filterClosed(cards, view.filter, app.state.hunters)
     results.replaceChildren(shown.length > 0

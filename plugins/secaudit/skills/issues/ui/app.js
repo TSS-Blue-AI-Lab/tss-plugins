@@ -63,6 +63,9 @@ function renderSidebar() {
   }))
 }
 
+// The part of a page that moves; its title or top bar stays. The board has one per lane instead.
+const scroller = () => content.querySelector('.scrolls') ?? content
+
 // A slow answer never replaces a page that was opened after it.
 async function render(scrollTop = 0) {
   const isCurrent = begin()
@@ -72,12 +75,12 @@ async function render(scrollTop = 0) {
     .catch(err => el('p', 'load-error', 'This page could not be loaded: ' + err.message))
   if (!isCurrent()) return
   content.replaceChildren(page)
-  content.scrollTop = scrollTop
+  scroller().scrollTop = scrollTop
   if (hadFocus) content.focus({ preventScroll: true })
 }
 
 function navigate(view) {
-  state.stack = [...state.stack, { ...state.view, scrollTop: content.scrollTop }]
+  state.stack = [...state.stack, { ...state.view, scrollTop: scroller().scrollTop }]
   state.view = view
   toast('')
   void render()
@@ -130,7 +133,7 @@ async function transition(issueId, action) {
       ? 'Someone else changed this issue. The page now shows the current state.'
       : 'That change was not saved: ' + err.message
   }
-  await render(content.scrollTop)
+  await render(scroller().scrollTop)
   toast(text)
 }
 

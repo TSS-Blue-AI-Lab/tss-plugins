@@ -43,3 +43,11 @@ The design describes a refuted finding as closed. An issue that an earlier audit
 ### D8 — Back is a button, by user request
 
 The canvas shows the way back as plain text in the top bar. After trying the page, the user asked for a real back button and an aligned bar. Back, Previous and Next are now the same button with a chevron. The dropdown on the false positives page draws its own arrow.
+
+### D9 — Titles stay, only the content scrolls, by user request
+
+The plan let each page scroll as a whole, apart from the board. Now the title, the top bar and the column headings stay in place and one `.scrolls` part moves, with a fade on each side where it goes on. The panel beside a finding stays in view when the window is at least 760px high. The fade uses CSS scroll timelines; a browser without them shows a plain edge.
+
+### D10 — Keys, by user request
+
+Esc presses the back button, the left and right arrows press Previous and Next.

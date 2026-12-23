@@ -59,7 +59,29 @@ svg { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round
 
 /* Page */
 #content { min-width: 0; height: 100vh; overflow-y: auto; outline: none; }
+/* Every page fills the window and only its .scrolls part moves. In a very low window #content scrolls. */
+#content > * { height: 100%; min-height: 600px; }
+.scrolls { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+/* A scrolling part fades out on each side where it goes on. A browser without scroll timelines cuts it off. */
+@property --fade-top { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --fade-bottom { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@keyframes fade-top { from { --fade-top: 0px; } to { --fade-top: 40px; } }
+@keyframes fade-bottom { from { --fade-bottom: 40px; } to { --fade-bottom: 0px; } }
+.scrolls, .lane-cards {
+  scroll-padding: 48px 0;
+  mask-image: linear-gradient(transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
+  animation: fade-top linear both, fade-bottom linear both;
+  animation-timeline: scroll(self), scroll(self);
+  animation-range: 0px 40px, calc(100% - 40px) 100%;
+}
+/* The headings of a table stay clear, so its rows fade just below them. */
+.table.scrolls { mask-image: linear-gradient(#000 calc(100% - var(--fade-bottom)), transparent); }
+.table thead th::after { content: ''; position: absolute; inset: 100% 0 auto; height: var(--fade-top); background: linear-gradient(var(--deep), transparent); pointer-events: none; }
 .page { display: flex; flex-direction: column; gap: 28px; padding: 40px 40px 48px; }
+/* The panel beside the text stays in view when the window is high enough to show all of it. */
+@media (min-height: 760px) { .opened .scrolls > :last-child { position: sticky; top: 0; align-self: start; } }
+.opened { display: flex; flex-direction: column; }
+:is(.page, .opened, .run-body) > :not(.scrolls, .results, .run-body, .lanes) { flex: none; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; }
 .page-head-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 h1 { color: var(--ink); font-size: 34px; font-weight: 600; line-height: 1.15; letter-spacing: -0.03em; overflow-wrap: anywhere; }
@@ -89,15 +111,16 @@ h1 { color: var(--ink); font-size: 34px; font-weight: 600; line-height: 1.15; le
 .severity.unsure { background: #2e2542; color: #cdbaf0; }
 
 /* Tables */
-.table { width: 100%; overflow: clip; table-layout: fixed; border: 1px solid var(--line); border-bottom: 0; border-collapse: separate; border-spacing: 0; border-radius: 8px; background: var(--deep); font-size: 15px; }
+.table { border: 1px solid var(--line); border-radius: 8px; background: var(--deep); }
+.table table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 15px; }
 .table th, .table td { padding: 18px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; font-weight: 400; overflow-wrap: anywhere; }
-.table thead th { padding: 12px 18px; background: var(--panel); color: var(--body); font-size: 14px; font-weight: 500; }
+.table tbody tr:last-child > * { border-bottom: 0; }
+.table thead th { position: sticky; top: 0; padding: 12px 18px; background: var(--panel); color: var(--body); font-size: 14px; font-weight: 500; }
 .cell-title { display: flex; flex-direction: column; gap: 4px; }
 .cell-name { color: var(--ink); font-size: 17px; font-weight: 600; line-height: 1.35; }
 .cell-path { color: var(--muted); font-family: var(--mono); font-size: 13px; }
 
 /* Issue board: fills the window, and each lane scrolls alone */
-.board { height: 100%; }
 .lanes { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 14px; min-height: 0; }
 .lane { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--deep); }
 .lane[data-drop='allowed'] { border-color: var(--accent); }

@@ -15,7 +15,7 @@ summary.run-hunters::-webkit-details-marker { display: none; }
 .run-names { margin-top: 6px; font-size: 14px; line-height: 1.55; }
 
 /* One audit */
-.run-body { display: flex; flex-direction: column; gap: 32px; padding: 40px; }
+.run-body { flex: 1; display: flex; flex-direction: column; gap: 32px; min-height: 0; padding: 40px; }
 .run-facts { display: grid; grid-template-columns: 130px 110px 150px minmax(0, 1fr); gap: 24px 32px; }
 .run-facts div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .run-facts dt { color: var(--muted); font-size: 14px; }

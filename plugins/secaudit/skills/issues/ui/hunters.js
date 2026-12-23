@@ -18,9 +18,9 @@ export async function renderHunters(app) {
   const { hunters } = await app.api('/api/hunters')
   return el('div', 'page',
     pageHead('Hunters', 'Each hunter looks for one type of weakness. You choose which ones run when you start an audit.'),
-    ...groupHunters(hunters).map(group => el('section', 'hunter-group',
+    el('div', 'hunter-groups scrolls', ...groupHunters(hunters).map(group => el('section', 'hunter-group',
       el('h2', '', group.group),
-      el('ul', 'hunter-grid', ...group.hunters.map(hunter => el('li', '', hunterCard(app, hunter)))))))
+      el('ul', 'hunter-grid', ...group.hunters.map(hunter => el('li', '', hunterCard(app, hunter))))))))
 }
 
 const hunterIssue = (app, card) => button('card hunter-issue',
@@ -67,6 +67,6 @@ export async function renderHunter(app, view) {
   const { hunters } = await app.api('/api/hunters')
   const hunter = hunters.find(h => h.id === view.hunterId)
   if (!hunter) throw new Error('there is no hunter named ' + view.hunterId)
-  return el('div', '', topBar(app),
-    el('div', 'hunter-page', mainColumn(app, hunter), facts(app, hunter)))
+  return el('div', 'opened', topBar(app),
+    el('div', 'hunter-page scrolls', mainColumn(app, hunter), facts(app, hunter)))
 }
