@@ -64,7 +64,8 @@ Every Confirmed and `runtime-proof` finding needs one. Pick the first row whose 
 - Use protections the evidence shows. Do not assume a gateway or firewall that nobody saw.
 - For `runtime-proof`, rate the result if the test succeeds. The open question is already shown by
   its status, so do not lower the severity for it.
-- A flaw that helps only someone who already holds a copy of the stored data is Medium at most.
+- A flaw that helps only someone who already holds a copy of the stored data, or who can already read
+  code that is not public, is Medium at most.
 - Between two rows, take the lower one unless the evidence shows the higher.
 - `impact` must state who can attack and what they get, so a reader can check the rating.
 

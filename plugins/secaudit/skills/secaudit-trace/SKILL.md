@@ -39,6 +39,20 @@ prompt, an input filter or the model's own judgment as a barrier. REACHABLE when
 context and code outside the model allows the harmful result. UNREACHABLE when they could already do the same
 without the model, or when code checks it. Name in the evidence whose text it is and what they gain.
 
+**Cross-site flaws (`crosssite`).** The attacker is another website and the entry point is the victim's browser.
+REACHABLE when a page or link there makes the browser send the request, or lets that page read the answer. The
+victim's visit or click is expected and does not make it UNREACHABLE: name it as the condition. Name also the
+cookie's `SameSite` value, because it decides whether the login is sent.
+
+**Failing open (`missingauth`).** The entry point is the request whose check fails. REACHABLE when an ordinary
+outage, timeout or a bad value can cause the failure. The attacker does not have to cause it, but say whether
+they can, because the severity depends on it.
+
+**Hardcoded secrets (`hardcodedsecrets`).** In code that reaches the public the entry point is the download.
+In server code it is reading the code, an image or a backup: REACHABLE when the value opens a production or
+shared system, with "needs access to the code" as the condition, because the severity depends on it.
+UNREACHABLE when only a developer's own computer or a test uses the value.
+
 v0 scope: reachability WITHIN this repository. (Cross-repo tracing over a symbol index
 into consumer repositories is a later upgrade.)
 

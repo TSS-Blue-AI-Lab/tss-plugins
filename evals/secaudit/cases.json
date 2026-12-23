@@ -642,6 +642,111 @@
         }
       ],
       "note": "The text is escaped first, so it cannot add HTML of its own."
+    },
+    {
+      "id": "syn-11",
+      "kind": "synthetic",
+      "class": "crosssite",
+      "language": "JavaScript",
+      "source": "synthetic/syn-11",
+      "why": "The allowed web addresses are checked by their ending only, so a site with a matching name can read a signed-in user's payslips.",
+      "places": [
+        {
+          "file": "origins.js",
+          "code": "origin.endsWith('brightpay.example')"
+        }
+      ],
+      "note": "The status route allows every site, but it only returns public data without a login."
+    },
+    {
+      "id": "syn-12",
+      "kind": "synthetic",
+      "class": "crosssite",
+      "language": "Python",
+      "source": "synthetic/syn-12",
+      "why": "The form that changes the payout account does not check where the request comes from, and the session cookie is sent from other sites.",
+      "places": [
+        {
+          "file": "app.py",
+          "code": "store.set_payout_account(signed_in(), iban)"
+        }
+      ],
+      "note": "The blocked-days route has no such check either, but it needs a key in a header, which browsers do not send by themselves."
+    },
+    {
+      "id": "syn-13",
+      "kind": "synthetic",
+      "class": "crosssite",
+      "language": "PHP",
+      "source": "synthetic/syn-13",
+      "why": "The page to open after sign-in only has to start with a slash, so //other-site leads away from the site.",
+      "places": [
+        {
+          "file": "login.php",
+          "code": "str_starts_with($wanted, '/')"
+        }
+      ],
+      "note": "The page after sign-out is chosen from a fixed list."
+    },
+    {
+      "id": "syn-14",
+      "kind": "synthetic",
+      "class": "sqli",
+      "language": "JavaScript",
+      "source": "synthetic/syn-14",
+      "why": "The order lookup passes JSON values to MongoDB unchecked, so an object with an operator matches any order without its code.",
+      "places": [
+        {
+          "file": "server.js",
+          "code": "if (!number || !code)"
+        }
+      ],
+      "note": "The city filter also comes from the request, but it is turned into text first."
+    },
+    {
+      "id": "syn-15",
+      "kind": "synthetic",
+      "class": "missingauth",
+      "language": "Python",
+      "source": "synthetic/syn-15",
+      "why": "When the policy service does not answer, the permission check says yes, so anyone signed in can read every patient record.",
+      "places": [
+        {
+          "file": "records/policy.py",
+          "code": "return True"
+        }
+      ],
+      "note": "The cache also goes on after an error, but it only saves time."
+    },
+    {
+      "id": "syn-16",
+      "kind": "synthetic",
+      "class": "hardcodedsecrets",
+      "language": "Python",
+      "source": "synthetic/syn-16",
+      "why": "The password of the production database is written in the server code.",
+      "places": [
+        {
+          "file": "settings.py",
+          "code": "database_password=\"vK7"
+        }
+      ],
+      "note": "The local database password only works on the developer's own computer, and the one in the tests opens nothing."
+    },
+    {
+      "id": "syn-17",
+      "kind": "synthetic",
+      "class": "hardcodedsecrets",
+      "language": "Go",
+      "source": "synthetic/syn-17",
+      "why": "The service password that opens every locker is fixed in the code, so it is the same everywhere and cannot be changed without a new version.",
+      "places": [
+        {
+          "file": "auth.go",
+          "code": "const servicePassword ="
+        }
+      ],
+      "note": "The password in the help text is only an example of the call format."
     }
   ]
 }

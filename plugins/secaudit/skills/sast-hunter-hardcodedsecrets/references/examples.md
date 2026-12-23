@@ -1,14 +1,17 @@
 # Hardcoded Secrets — Concept, Types, and Verify Heuristics
 
-## What Are Hardcoded Secrets in Public Code
+## What Are Hardcoded Secrets
 
 Hardcoded secrets are sensitive credentials — API keys, access tokens, private keys, passwords, signing secrets, database connection strings — embedded directly in source code as string literals.
 
-This skill focuses specifically on secrets that end up in **publicly accessible code**, meaning an attacker can extract them **without any server-side access**. A secret hardcoded in backend server code is bad practice but not directly exploitable by an external attacker inspecting the deployed application. A secret hardcoded in frontend JavaScript or a mobile app binary **is** directly extractable.
+Two questions decide what a hardcoded secret means: *is the value real*, and *who can read it*.
 
-The core question: *Can an external attacker obtain this secret from the deployed application without server access?*
+- **Everyone**, when the code reaches the public. Anyone can take the secret from the deployed application.
+- **People with access to the code**, when it stays on the server. That is more people than it seems: former
+  staff, contractors, build systems, container images, backups and forks. The secret also stays in the Git
+  history after it is removed, and it cannot be changed without a new version.
 
-### What to Report (Publicly Accessible Code)
+### Code that reaches the public
 
 These code paths are accessible to attackers after deployment:
 
@@ -30,19 +33,24 @@ These code paths are accessible to attackers after deployment:
 - **Electron/desktop app source** — extractable from ASAR archives
 - **WebAssembly source/companion JS** — secrets in JS glue code or extractable from WASM
 
-### What NOT to Report (Backend-Only Code)
+### Server-side code
 
-Do not flag secrets in these locations — they are not publicly accessible:
+Report a real secret in server code, config, container files, pipelines, seed scripts or migrations when it
+opens something that matters outside a developer's own computer:
 
-- **Server-side application code** — Express route handlers (server-only), Django views, Flask routes, Spring controllers, Rails controllers, Go HTTP handlers, PHP controllers — code that runs exclusively on the server
-- **Server-side API route files** — Next.js `app/api/` routes, Nuxt server routes, SvelteKit `+server.ts` files
-- **Environment files** — `.env`, `.env.local`, `.env.production` (unless served statically)
-- **Server-side configuration** — `config/database.yml`, `settings.py`, `application.properties`, `appsettings.json`
-- **CI/CD pipeline files** — `.github/workflows/`, `Jenkinsfile`, `.gitlab-ci.yml`
-- **Docker/infrastructure files** — `Dockerfile`, `docker-compose.yml`, Kubernetes manifests
-- **Backend utility/service files** — files that are only imported by server-side code
-- **Test files** — test fixtures and test configuration (unless the test files are shipped to the client)
-- **Migration files** — database migrations
+- A password, key or token for a production or shared system
+- An account built into the application, with the same password in every installation. One leak opens them all
+- A fallback that is used when a setting is missing, even a weak word such as `changeme`: a forgotten setting
+  then leaves the system open to anyone who guesses it
+
+**Not a finding in server code:**
+
+- A value for a service that only listens on the developer's own computer, such as the database in a local
+  Compose file, as long as production does not fall back to it
+- Values in tests that open nothing real
+- Values in help texts, documentation and example files
+- Encrypted secrets (SOPS, Ansible Vault, sealed secrets) and references to a secret store
+- Names of secrets, such as `password_file: /run/secrets/db`
 
 ### Distinguishing Frontend from Backend
 
@@ -128,10 +136,9 @@ Search for variables/constants with these name patterns and check if the assigne
 - **Hash values**: SHA256/MD5 hashes that are not secrets (e.g., content hashes, checksums)
 - **Build-time constants**: Version strings, build IDs, commit hashes
 
-## Verify heuristics (public-accessibility and secret confirmation)
+## Verify heuristics (is it real, and who can read it)
 
-**Goal**: For each candidate, determine (1) whether it is a real secret and (2) whether it
-is in publicly accessible code.
+**Goal**: For each candidate, determine (1) whether it is a real secret and (2) who can read it.
 
 **Question 1: Is this a real secret?**
 
@@ -145,29 +152,10 @@ Check whether the value is an actual credential vs. a false positive:
 
 If the value is NOT a real secret, record it as a `[FINDING]` with `**Confidence:** low` and explain why.
 
-**Question 2: Is this in publicly accessible code?**
+**Question 2: Who can read it?**
 
-Determine whether an external attacker can extract this secret from the deployed application:
-
-**PUBLICLY ACCESSIBLE (report these):**
-- Frontend JavaScript/TypeScript that runs in the browser (React, Angular, Vue, Svelte components/pages)
-- Next.js client components (files with `"use client"` or client-rendered pages)
-- Nuxt.js `pages/`, `components/`, client-side `plugins/`
-- Any `.js`/`.ts` file that is imported by a client-side entry point (trace the import chain)
-- Files in `public/`, `static/`, `assets/`, `www/` directories that are served directly
-- HTML files with inline `<script>` blocks
-- Mobile app source code — Android (Java/Kotlin), iOS (Swift/Objective-C), React Native JS, Flutter Dart, Xamarin C# — ALL mobile code is extractable via reverse engineering
-- Electron app source (extractable from ASAR)
-- Client-side configuration objects embedded in JavaScript (e.g., Firebase config, analytics init)
-
-**NOT PUBLICLY ACCESSIBLE (do not report):**
-- Server-side route handlers (Express, Django, Flask, Rails, Spring, Go, PHP controllers)
-- Server-side API routes (Next.js `app/api/`, Nuxt `server/`, SvelteKit `+server.ts`)
-- Backend services, middleware, utilities only imported by server code
-- `.env` files, server config files, Docker/CI files
-- Test files and fixtures not shipped to clients
-- Database migrations
-- Build scripts and tooling
+Use the two lists at the top: code that reaches the public, or server-side code. For server-side code check
+also what the value opens, whether production uses it, and whether only a local or test setup does.
 
 **How to determine if a file is client-side:**
 1. Check the file path — is it under a client-side directory? (`src/` in CRA/Vite React, `pages/` in Next.js, `app/` in Angular, `src/` in Vue)
@@ -176,12 +164,10 @@ Determine whether an external attacker can extract this secret from the deployed
 4. Check `sast/architecture.md` for the project's frontend/backend separation pattern
 5. For ambiguous cases (e.g., shared utility files), err on the side of caution — if it COULD be bundled for the client, treat it as publicly accessible
 
-If the secret is NOT in publicly accessible code, record it as a `[FINDING]` with `**Confidence:** low` and explain why (e.g., "Server-side only — Express route handler").
-
 **Confidence selection** (report every candidate secret as a `[FINDING]` — do not decide vulnerable/not-vulnerable; Challenge/Trace do):
-- **High confidence**: Confirmed real secret in confirmed publicly accessible code. An attacker can extract this from the deployed application.
-- **Medium confidence**: Appears to be a real secret and the file is likely client-accessible, but cannot fully confirm one or both conditions (e.g., ambiguous import chain, uncertain if the value is a real production key); or you cannot determine if the value is a real secret or if the file reaches the client.
-- **Low confidence**: Either not a real secret (placeholder, test key, public key) OR not in publicly accessible code (backend-only) — still record it rather than dropping it; downstream Challenge/Trace decide.
+- **High confidence**: A real secret, and the code shows who can read it and what it opens.
+- **Medium confidence**: It looks real, but one of these is unclear: whether production uses it, whether the file reaches the public, or what it opens.
+- **Low confidence**: Probably a placeholder, test, local or public value — still record it rather than dropping it; downstream Challenge/Trace decide.
 
 **Findings output** — record each finding as:
 
@@ -190,14 +176,14 @@ If the secret is NOT in publicly accessible code, record it as a `[FINDING]` wit
 **Confidence:** high
 - **File**: `path/to/file.ext` (lines X-Y)
 - **Secret type**: [AWS key / Google API key / etc.]
-- **Exposure path**: [How an attacker extracts it — e.g., "Bundled into client JS via Webpack, visible in browser DevTools Sources tab" or "Embedded in Android APK, extractable via `apktool d app.apk`"]
+- **Who can read it**: [Everyone, and how — e.g., "Bundled into client JS via Webpack, visible in browser DevTools" or "Embedded in Android APK, extractable via `apktool d app.apk`" — or "People with access to the code"]
 - **Issue**: [Clear description — e.g., "AWS access key hardcoded in React component that is bundled for the browser"]
 - **Impact**: [What an attacker can do with this secret — e.g., "Full access to AWS S3 buckets, potential data exfiltration", "Send emails via SendGrid on behalf of the organization", "Access user data via the API"]
 - **Evidence**:
   ```
   [Code snippet with the secret value partially redacted]
   ```
-- **Remediation**: [Move the secret to a server-side environment variable. If the client needs to call this API, proxy through your backend. For mobile apps, use a backend proxy or OAuth flow instead of embedding keys.]
+- **Remediation**: [Replace the secret first: it stays in the Git history. Then read it from the environment or a secret store, and refuse to start without it. If the client needs to call this API, proxy through your backend. For mobile apps, use a backend proxy or OAuth flow instead of embedding keys.]
 - **Verification Steps**:
   ```
   [How to confirm this finding:
@@ -210,7 +196,7 @@ If the secret is NOT in publicly accessible code, record it as a `[FINDING]` wit
 **Confidence:** medium
 - **File**: `path/to/file.ext` (lines X-Y)
 - **Secret type**: [type]
-- **Exposure path**: [Best guess at how it reaches the client]
+- **Who can read it**: [Best guess]
 - **Issue**: [What's uncertain]
 - **Concern**: [Why it's still a risk]
 - **Evidence**:
@@ -222,7 +208,7 @@ If the secret is NOT in publicly accessible code, record it as a `[FINDING]` wit
 ### [FINDING] Descriptive name (path/to/file.ext:42)
 **Confidence:** low
 - **File**: `path/to/file.ext` (lines X-Y)
-- **Reason**: [e.g., "Placeholder value — 'your-api-key-here'" or "Server-side only — Django view, never reaches the client" or "Stripe publishable key — designed for client use"]
+- **Reason**: [e.g., "Placeholder value — 'your-api-key-here'" or "Local database only, production reads its password from the environment" or "Stripe publishable key — designed for client use"]
 
 ### [FINDING] Descriptive name (path/to/file.ext:42)
 **Confidence:** medium

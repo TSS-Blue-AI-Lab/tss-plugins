@@ -78,16 +78,17 @@ Severity runs from Critical to Low, by what a successful attack gives and who ca
 | `aifeatures` | Giving an AI model or agent too much trust, such as tools without permission checks or answers that leak private data |
 | `businesslogic` | Business logic flaws, such as changing a price or skipping a step |
 | `cicd` | Build pipelines that let outsiders run commands or take secrets (GitHub Actions, GitLab CI, Azure Pipelines) |
+| `crosssite` | Other websites abusing a signed-in user's browser: CSRF, unsafe CORS settings and open redirects |
 | `crypto` | Weak or misused cryptography, such as guessable reset codes or fast password hashes. Also lists the cryptography in use |
 | `fileupload` | Unsafe file upload |
 | `graphql` | GraphQL injection |
-| `hardcodedsecrets` | Keys and passwords in code that reaches the public, such as browser or mobile code |
+| `hardcodedsecrets` | Keys and passwords written into code. Worst in browser or mobile code, which everyone can read, but server code is checked too |
 | `idor` | Reading or changing other users' records by changing an ID |
 | `jwt` | Mistakes in creating or checking JSON Web Tokens |
-| `missingauth` | Missing login or permission checks |
+| `missingauth` | Missing login or permission checks, and checks that let people in when something fails |
 | `pathtraversal` | Reading or writing files outside the intended folder |
 | `rce` | Running an attacker's code or commands on the server |
-| `sqli` | SQL injection |
+| `sqli` | SQL injection and NoSQL injection |
 | `ssrf` | Making the server send requests an attacker chooses |
 | `ssti` | Server-side template injection |
 | `xss` | Cross-site scripting |

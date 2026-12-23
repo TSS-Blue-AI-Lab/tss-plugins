@@ -79,8 +79,8 @@ Print an order-of-magnitude line, e.g. `Est. full scan (N hunters, blindspot swe
 ~XXXk–YYYk tokens. Each hunter you leave out saves about ~YYk — trim the list below to
 cut cost.` Keep it a bracket, not false precision.
 
-**Map `extensions` + `manifests` to a RECOMMENDED subset** of these 17 classes:
-`aifeatures, businesslogic, cicd, crypto, fileupload, graphql, hardcodedsecrets, idor, jwt, missingauth, pathtraversal, rce, sqli, ssrf, ssti, xss, xxe`.
+**Map `extensions` + `manifests` to a RECOMMENDED subset** of these 18 classes:
+`aifeatures, businesslogic, cicd, crosssite, crypto, fileupload, graphql, hardcodedsecrets, idor, jwt, missingauth, pathtraversal, rce, sqli, ssrf, ssti, xss, xxe`.
 Rule of thumb: always include `sqli, idor, missingauth, hardcodedsecrets`. Add `ssrf`/`rce`
 for services that make outbound calls or shell out; `xxe` when XML is parsed (`pom.xml`,
 `.csproj` hint at XML-heavy stacks); `graphql` only if a `.graphql` schema/endpoint exists;
@@ -88,7 +88,8 @@ for services that make outbound calls or shell out; `xxe` when XML is parsed (`p
 `extensions`); `jwt` if tokens are issued/verified; `crypto` if the code encrypts or signs data,
 stores passwords, creates secret tokens or changes certificate checks; `cicd` if
 `manifests` lists pipeline files; `aifeatures` if the code calls a language model, runs an agent
-or implements an MCP server or client (look for model SDKs in the manifests). Exclude classes with no matching
+or implements an MCP server or client (look for model SDKs in the manifests); `crosssite` if browsers
+sign in with cookies, or the code sets CORS headers or redirects. Exclude classes with no matching
 surface and say why.
 
 Also form a blindspot-sweep RECOMMENDATION: small/simple repo (few files, one service) →
@@ -97,9 +98,9 @@ blindspot sweep adds one more hunt+challenge round, with only the hunters that l
 
 ## Step 2 — ask the user (AskUserQuestion)
 
-`AskUserQuestion` allows at most **4 options per question**, so the 17 hunter classes cannot
+`AskUserQuestion` allows at most **4 options per question**, so the 18 hunter classes cannot
 all be shown as checkboxes. The user must still be able to SEE every available class — so the
-hunter question text MUST list all 17 valid class names verbatim. Never leave the user
+hunter question text MUST list all 18 valid class names verbatim. Never leave the user
 guessing what they can type.
 
 Ask these in one AskUserQuestion call — the target question only when Step 1 reported
@@ -132,12 +133,12 @@ Ask these in one AskUserQuestion call — the target question only when Step 1 r
    so the target, project root, and corpus hash keep referring to the real repository.
 
 1. **Hunters** (multiSelect). Question text MUST include:
-   - The full valid class list verbatim: `aifeatures, businesslogic, cicd, crypto, fileupload, graphql, hardcodedsecrets,
+   - The full valid class list verbatim: `aifeatures, businesslogic, cicd, crosssite, crypto, fileupload, graphql, hardcodedsecrets,
      idor, jwt, missingauth, pathtraversal, rce, sqli, ssrf, ssti, xss, xxe`.
    - The same classes by plain name, so nobody has to know the codes: unsafe use of AI models and agents, business logic flaws,
-     unsafe build pipelines (CI/CD), weak or misused cryptography, unsafe file upload, GraphQL injection, hardcoded secrets, access to other users' records
-     (IDOR), JWT mistakes, missing login or permission checks, path traversal, remote code
-     execution, SQL injection, server-side request forgery, template injection, cross-site
+     unsafe build pipelines (CI/CD), requests and redirects abused by other websites (CSRF, CORS, open redirect), weak or misused cryptography, unsafe file upload, GraphQL injection, hardcoded secrets, access to other users' records
+     (IDOR), JWT mistakes, missing login or permission checks (also checks that let people in when they fail), path traversal, remote code
+     execution, SQL and NoSQL injection, server-side request forgery, template injection, cross-site
      scripting, XML external entities.
    - Your Step-1 recommended subset and one-line why, plus the est-token line from Step 1.
    - A note: "Tick the presets below, or choose Other to type a custom space/comma-separated list
@@ -146,10 +147,10 @@ Ask these in one AskUserQuestion call — the target question only when Step 1 r
    Options (multiSelect; recommended first, labelled "(Recommended)"):
    1. **Recommended (N): `<your inspect-matched subset>`** — the classes with matching surface.
    2. **Core 4: `sqli, idor, missingauth, hardcodedsecrets`** — cheapest sensible floor.
-   3. **Full 17-class sweep** — everything (maps to `hunters: "all"`).
+   3. **Full 18-class sweep** — everything (maps to `hunters: "all"`).
 
    The user can tick presets or use Other to supply any custom subset by name. Validate typed
-   names against the 17-class list; drop unknowns and tell the user which you dropped. If multiple
+   names against the 18-class list; drop unknowns and tell the user which you dropped. If multiple
    presets are ticked, union them.
 
 2. **Blindspot Sweep** — "Run the optional Blindspot Sweep? Off is cheaper and the default."
@@ -181,7 +182,7 @@ the run:
 
 Call the workflow with the chosen config, passing the prepare fields through verbatim. The
 `hunters:` argument is MANDATORY — substitute the user's selected classes as a literal array
-(or the literal string `"all"` if they chose the full 17-class sweep):
+(or the literal string `"all"` if they chose the full 18-class sweep):
 
 ```
 Workflow({
@@ -212,7 +213,7 @@ mandatory: the workflow has no filesystem or environment access, so it cannot fi
 bundled skills and scripts — without it the run dies at the first agent dispatch.
 
 Do NOT omit `hunters:`. The workflow HARD-FAILS if `hunters` is missing or empty (it
-refuses to silently run all 17) — so a dropped selection errors immediately instead of
+refuses to silently run all 18) — so a dropped selection errors immediately instead of
 running an expensive full sweep. Pass `hunters: "all"` only when the user explicitly wants
 every class. `launchToken` is the handshake that authorizes the full pipeline — the
 workflow refuses to start without it, and nothing except this skill may supply it.

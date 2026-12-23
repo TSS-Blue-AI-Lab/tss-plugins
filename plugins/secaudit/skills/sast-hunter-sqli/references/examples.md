@@ -21,7 +21,6 @@ Do not flag these as SQLi:
 - **IDOR**: Changing `?id=1` to `?id=2` to access another user's data — that's Insecure Direct Object Reference, a separate class
 - **Mass assignment**: Setting extra ORM model fields from user input — different vulnerability
 - **XSS via database**: Storing a `<script>` tag in the DB that's later rendered unescaped — that's XSS, not SQLi
-- **NoSQL injection**: Injecting into MongoDB operators — similar concept but a distinct vulnerability class
 - **Safe ORM queries**: Parameterized ORM lookups like `User.objects.filter(id=user_id)` or `User.find(params[:id])` — do not flag these
 
 ### Patterns That Prevent SQLi
@@ -270,6 +269,40 @@ if sort_col not in ALLOWED_SORT_COLS:
     return abort(400)
 cursor.execute(f"SELECT * FROM products ORDER BY {sort_col}")
 ```
+
+### NoSQL — operators and JavaScript in the query
+
+A filter value that should be text can arrive as an object. `{"$ne": "x"}` then matches everything except `x`,
+and `{"$regex": "^a"}` lets an attacker guess a value letter by letter.
+
+```php
+// VULNERABLE: ?owner=me&pin[$gt]= arrives as an array, and the driver reads it as an operator
+$box = $db->lockers->findOne(['owner' => $_GET['owner'], 'pin' => $_GET['pin']]);
+
+// SECURE: text stays text
+$box = $db->lockers->findOne(['owner' => (string) $_GET['owner'], 'pin' => (string) $_GET['pin']]);
+```
+
+```python
+# VULNERABLE: input becomes JavaScript that runs in the database
+db.parcels.find({"$where": f"this.weight > {request.args['min']}"})
+
+# SECURE: a typed value and a fixed operator
+db.parcels.find({"weight": {"$gt": int(request.args["min"])}})
+```
+
+**What protects:** a type check or conversion of each value, a schema that rejects objects, a typed request
+model, `$eq` around the value, or Mongoose's `sanitizeFilter`, which is off by default. Mongoose converts values
+to the type in the schema, but it still accepts operators in a filter. `strictQuery` is not a protection: with
+it on, unknown fields are dropped from the filter, so the query can match more.
+
+**What does not:** checking only that the value is there. An object passes that check.
+
+**Not a finding:** a value that is always text, such as a path parameter, a header, or a query parser that
+returns only strings. Check how the framework parses it before you decide.
+
+**Result to name:** login or code check bypassed, other people's data read, or only a wider search over data
+that the user may see anyway (`low`).
 
 ## Verify heuristics (taint analysis)
 

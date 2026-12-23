@@ -1,0 +1,1 @@
+{ "name": "example/club-portal", "require": { "php": ">=8.3", "ext-pdo": "*" } }

@@ -6,7 +6,8 @@ description: >-
   endpoints and the role/permission system via references/sinks.md), verify
   (check auth/authz via references/examples.md), and merge (write results).
   Covers unauthenticated access and vertical privilege escalation (e.g.,
-  regular user accessing admin-only functions). Requires
+  regular user accessing admin-only functions) and checks that fail open: an
+  error that lets the request through. Requires
   sast/architecture.md (run sast-analysis first). Outputs findings to
   sast/missingauth-results.md. Use when asked to find missing auth, broken
   access control, or privilege escalation bugs.
@@ -35,7 +36,8 @@ this one context**: recon → verify → merge. Read the reference files as each
 Read `references/sinks.md`. Using the tech stack in `sast/architecture.md`, build a
 complete map of endpoints, their current auth/role posture, and the role/permission
 system. Do not yet decide whether any endpoint is exploitable. Record each endpoint:
-`file:line`, the route, the operation, and whether auth/role checks are present.
+`file:line`, the route, the operation, and whether auth/role checks are present. Record also
+what each check does when it **fails to run**: an exception, a timeout, an unknown value.
 
 If you find zero endpoints worth flagging, write `sast/missingauth-results.md` with an
 empty Findings section plus the Coverage section, and STOP — do not read

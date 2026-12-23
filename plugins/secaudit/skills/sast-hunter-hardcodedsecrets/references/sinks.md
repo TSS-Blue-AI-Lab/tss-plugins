@@ -31,11 +31,18 @@ they are in frontend or backend code — the filtering happens in the verify pha
    - Hex strings (64+ characters) used as keys or secrets
    - UUIDs used as API keys or secrets
 
+4. **Server-side places that are easy to miss**:
+   - Fallbacks: `os.getenv("DB_PASSWORD", "...")`, `process.env.TOKEN || "..."`, `${DB_PASSWORD:-...}`
+   - Accounts built into the application: a login or key compared with a constant
+   - Committed `.env` files, `application*.properties`, `appsettings*.json`, `values.yaml`, Kubernetes `Secret` manifests (base64 is not encryption), Terraform variables
+   - `ENV`, `ARG` and `COPY` of secret files in a `Dockerfile`, literal values in pipeline files
+   - Seed scripts and migrations that create an account with a fixed password
+
 ## What to skip during recon
 
 - Environment variable reads: `process.env.*`, `os.environ[*]`, `ENV[*]`, `System.getenv(*)` — these are not hardcoded
 - Type definitions with no values: `apiKey: string`, `type Config = { secret: string }`
-- Obvious placeholders: `"your-key-here"`, `"TODO"`, `"xxx"`, `"changeme"`, `"REPLACE_ME"`, `"<api_key>"`, `"dummy"`, `"test-key"`, `"example"`, `"sample"`, empty strings
+- Obvious placeholders, unless the application really uses the value (see fallbacks above): `"your-key-here"`, `"TODO"`, `"xxx"`, `"changeme"`, `"REPLACE_ME"`, `"<api_key>"`, `"dummy"`, `"test-key"`, `"example"`, `"sample"`, empty strings
 - Comments that merely describe or document secrets
 - Public keys (non-private cryptographic keys)
 - Hash values used as checksums or content identifiers
