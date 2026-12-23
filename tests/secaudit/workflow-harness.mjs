@@ -41,7 +41,7 @@ function defaultReply(label) {
   }
   if (label === 'collect' || label === 'trace-collect') return { findings: [] }
   if (label === 'reconcile-guard') return { residual: [] }
-  if (label === 'blindspot-sweeper') return { hasTasks: false, tasks: '' }
+  if (label === 'blindspot-sweeper') return { tasks: [] }
   if (label.startsWith('trace:batch')) return { verdicts: [] }
   if (label === 'artifacts:assemble') return { reportData: '/work/sast/report-data.json' }
   if (label === 'artifacts:publish') return { confirmed: 0, refuted: 0, manualReview: 0 }

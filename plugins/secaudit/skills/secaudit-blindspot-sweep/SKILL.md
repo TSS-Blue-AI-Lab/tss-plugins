@@ -39,5 +39,8 @@ Write a re-queue list (same shape Recon uses):
 Rules:
 - Only name real areas grounded in architecture.md — do not invent endpoints.
 - Each task = one attack class + a concrete scope hint.
+- Only the hunters you name run again, and each sees only its own tasks. Prefer the classes that
+  ran in round 1. A serious gap in another class is still worth a line: it is recorded in the
+  run ledger, but that hunter is not started because the user did not select it.
 - If coverage is already adequate, write `## Hunt Tasks` with `- (none)` and say why.
 - This is a single pass. Do not loop.
