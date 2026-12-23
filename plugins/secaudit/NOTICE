@@ -46,12 +46,12 @@ Inc. or Anthropic, PBC. Claude and Claude Code are trademarks of Anthropic, PBC;
 implies no endorsement.
 
 
-IBM Plex Sans and IBM Plex Mono
--------------------------------
+Geist and Geist Mono
+--------------------
 
-The issues board under skills/issues/ui/ bundles the IBM Plex Sans and IBM Plex Mono webfonts
-(https://github.com/IBM/plex) so the page renders with no network access. They are licensed
-under the SIL Open Font License 1.1; the upstream licence text ships alongside the font files
-at skills/issues/ui/fonts/LICENSE.txt.
+The issues board under skills/issues/ui/ bundles the Geist and Geist Mono webfonts
+(https://github.com/vercel/geist-font) so the page renders with no network access. They are
+licensed under the SIL Open Font License 1.1; the upstream licence text ships alongside the font
+files at skills/issues/ui/fonts/LICENSE.txt.
 
-Copyright (c) 2017 IBM Corp. with Reserved Font Name "Plex"
+Copyright (c) 2023 Vercel, in collaboration with basement.studio

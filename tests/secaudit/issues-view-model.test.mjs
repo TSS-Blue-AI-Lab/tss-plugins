@@ -34,31 +34,12 @@ assert.deepEqual(board.columns.inbox[0].allowedActions.sort(), ['confirm', 'fals
 
 const id = store.issues[0].id
 const detail = detailView(store, id)
-const keys = detail.sections.map(s => s.key)
-assert.deepEqual(keys, ['location', 'challenge', 'trace', 'impact', 'remediation'])
-// Absent optional sections are omitted, never invented, and present text is verbatim.
-assert.ok(!keys.includes('dynamicTest'))
-assert.equal(detail.sections.find(s => s.key === 'remediation').text,
-  'Use a parameterized query.')
+// The page builds its sections from the observation, so the view carries it whole and only once.
+assert.equal('sections' in detail, false)
+assert.equal(detail.issue.latestObservation.remediation, 'Use a parameterized query.')
 // The audit verdict stays visible and separate from human state.
 assert.equal(detail.issue.humanState, 'inbox')
 assert.equal(detail.issue.latestObservation.challengeVerdict, 'DEFECT')
-
-// A dynamic test appears only when the record carries one.
-const withTest = ingestRun(emptyStore(), {
-  runId: 'r9', runDir: '/x/r9', createdUtc: '2026-01-01T00:00:00Z', target: '/p', scope: [],
-  status: 'ok',
-  observations: [observation({ dynamicTest: 'GET /orders/999 as another account' })],
-}).store
-assert.ok(detailView(withTest, withTest.issues[0].id).sections.some(s => s.key === 'dynamicTest'))
-
-// Other places of the same flaw, one per line. The first detail above has none and shows no section.
-const withPlaces = ingestRun(emptyStore(), {
-  runId: 'r1', runDir: '/x/r1', createdUtc: '2026-01-01T00:00:00Z', target: '/p', scope: [], status: 'ok',
-  observations: [observation({ alsoAt: ['src/b.js:2'], alsoFoundAs: [{ class: 'idor', at: 'src/a.js:1' }] })],
-}).store
-assert.equal(detailView(withPlaces, withPlaces.issues[0].id).sections.find(s => s.key === 'places').text,
-  'src/b.js:2\nidor at src/a.js:1')
 
 // Suppressed issues leave the board for the archive and keep their evidence.
 store = applyTransition(store, { issueId: id, action: 'false-positive',

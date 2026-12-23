@@ -14,20 +14,6 @@ const ALLOWED = {
   suppressed: ['restore'],
 }
 
-// Observations stored by older versions have neither list.
-const otherPlaces = ({ alsoAt = [], alsoFoundAs = [] }) =>
-  [...alsoAt, ...alsoFoundAs.map(o => o.class + ' at ' + o.at)].join('\n')
-
-const SECTIONS = [
-  { key: 'location', label: 'Location', from: o => o.path + ':' + o.line },
-  { key: 'challenge', label: 'Challenge', from: o => o.challengeReason },
-  { key: 'trace', label: 'Trace evidence', from: o => o.traceEvidence },
-  { key: 'places', label: 'Other places', from: otherPlaces },
-  { key: 'impact', label: 'Impact', from: o => o.impact },
-  { key: 'remediation', label: 'Remediation', from: o => o.remediation },
-  { key: 'dynamicTest', label: 'Dynamic test', from: o => o.dynamicTest },
-]
-
 // A run's record is read by a human deciding what to look at first, so it leads with the worst
 // thing the run found. Severity order is the report contract's own (Critical, High, Medium,
 // Low). A finding awaiting a defect determination (Challenge said UNSURE) comes next as its own
@@ -116,17 +102,11 @@ export function detailView(store, issueId) {
   const issue = store.issues.find(i => i.id === issueId)
   if (!issue) return null
   const latest = latestObservationRecord(issue)
-  // Every emitted field, verbatim. An empty field yields NO section rather than an empty one:
-  // an invented "Impact: n/a" reads as an audit finding that was never made.
-  const sections = SECTIONS
-    .map(s => ({ key: s.key, label: s.label, text: s.from(latest) }))
-    .filter(s => typeof s.text === 'string' && s.text.trim().length > 0)
   return {
     revision: store.revision,
     issue: { ...issue, unsure: isUnsure(issue), latestObservation: latest },
     // Same source as the card's buttons, so the detail can never offer a rejected move either.
     allowedActions: ALLOWED[issue.humanState] ?? [],
     facts: seenFacts(store, issue),
-    sections,
   }
 }

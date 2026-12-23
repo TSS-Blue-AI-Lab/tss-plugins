@@ -4,6 +4,7 @@ import { readHunters } from '../../plugins/secaudit/skills/issues/scripts/hunter
 import {
   formatDate, formatLongDate, formatTime, formatDuration, weaknessName, hunterSummary, pathSteps,
   statusLabel, queuePosition, latestOnly, codeParts,
+  matchesSearch, filterClosed, groupHunters,
 } from '../../plugins/secaudit/skills/issues/ui/format.js'
 
 const hunters = await readHunters()
@@ -53,5 +54,16 @@ assert.deepEqual(codeParts('one ` only'), [{ text: 'one ` only', code: false }])
 const label = (humanState, suppressedBy = null) => statusLabel({ humanState, suppressedBy })
 assert.deepEqual([label('inbox'), label('confirmed'), label('done'), label('suppressed', 'human'), label('suppressed', 'audit')],
   ['Awaiting review', 'Confirmed', 'Done', 'Dismissed by a reviewer', 'Refuted by the audit'])
+
+const card = (id, weakness, suppressedBy) => ({ id, class: weakness, title: 'T ' + id, path: 'src/' + id + '.js', suppressedBy })
+const closed = [card('a', 'xss', 'human'), card('b', 'ssti', 'audit')]
+const closedIds = filter => filterClosed(closed, filter, hunters).map(c => c.id)
+assert.deepEqual(closedIds({ query: '', closedBy: 'audit' }), ['b'])
+assert.deepEqual(closedIds({ query: 'cross-site scr', closedBy: 'all' }), ['a'])
+assert.deepEqual(closedIds({ query: ' SRC/B ', closedBy: 'human' }), [])
+assert.deepEqual(['T A', 'src/a', 'a', '', 'zzz'].map(query => matchesSearch(closed[0], query, hunters)), [true, true, true, true, false])
+
+assert.deepEqual(groupHunters(hunters).map(g => g.group), ['Access and identity', 'Injection', 'Files and network', 'Data and logic'])
+assert.equal(groupHunters(hunters).flatMap(g => g.hunters).length, 18)
 
 console.log('issues-ui-format: ok')

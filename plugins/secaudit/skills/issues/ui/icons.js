@@ -1,6 +1,6 @@
-// 18px line icons, copied from the approved prototype.
-// Path data only: the SVG element is built with createElementNS in app.js so no markup string
-// is ever assigned into the DOM. The prototype's chevrons are the '‹' character, in the markup.
+// 18px line icons, copied from the approved design.
+// Path data only: the SVG element is built with createElementNS in dom.js so no markup string
+// is ever assigned into the DOM.
 export const ICONS = {
   board: { viewBox: '0 0 24 24', shapes: [
     { tag: 'rect', attrs: { x: '3', y: '3', width: '18', height: '18', rx: '2' } },
@@ -12,5 +12,9 @@ export const ICONS = {
   falsepositives: { viewBox: '0 0 24 24', shapes: [
     { tag: 'circle', attrs: { cx: '12', cy: '12', r: '9' } },
     { tag: 'path', attrs: { d: 'm6 6 12 12' } },
+  ] },
+  hunters: { viewBox: '0 0 24 24', shapes: [
+    { tag: 'circle', attrs: { cx: '12', cy: '12', r: '8' } },
+    { tag: 'path', attrs: { d: 'M12 2v5M12 17v5M2 12h5M17 12h5' } },
   ] },
 }

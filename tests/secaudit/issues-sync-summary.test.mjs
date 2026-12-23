@@ -23,8 +23,8 @@ assert.match(only('suppressed', 1)[0], /dismissed by a person or ruled out by th
 assert.match(only('ambiguous', 1)[0], /no merge button/)
 
 // Quoted labels must exist on the board, or the sentence points nowhere.
-const ui = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..',
-  'plugins/secaudit/skills/issues/ui/app.js'), 'utf8')
+const ui = ['app.js', 'board.js'].map(name => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..',
+  'plugins/secaudit/skills/issues/ui', name), 'utf8')).join('\n')
 for (const key of Object.keys(EMPTY_SUMMARY())) {
   for (const [, label] of only(key, 1)[0].matchAll(/"([^"]+)"/g)) {
     assert.ok(ui.includes("'" + label + "'"), 'the board has no label "' + label + '"')

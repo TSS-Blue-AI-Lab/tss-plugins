@@ -1,84 +1,85 @@
-// tests/secaudit/issues-ui-parity.test.mjs
-// Guards the measurable half of the approved design. The visual half is checked by hand in
-// Task 6 against the approved prototype — this file catches silent drift in the
-// numbers and in the non-negotiable security properties of the page.
-import { readFileSync } from 'node:fs'
+// Guards the measurable half of the approved design and the security rules of the page.
+// The visual half is compared by eye with docs/superpowers/specs/2026-12-23-workbench-canvas/.
+import { readFileSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert'
 
-const ui = join(dirname(fileURLToPath(import.meta.url)), '..', '..',
-  'plugins', 'secaudit', 'skills', 'issues', 'ui')
-const css = readFileSync(join(ui, 'app.css'), 'utf8')
+const plugin = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'plugins', 'secaudit')
+const ui = join(plugin, 'skills', 'issues', 'ui')
+const readAll = extension => readdirSync(ui).filter(name => name.endsWith(extension)).sort()
+  .map(name => readFileSync(join(ui, name), 'utf8')).join('\n')
+const css = readAll('.css')
+const js = readAll('.js')
 const html = readFileSync(join(ui, 'index.html'), 'utf8')
-const js = readFileSync(join(ui, 'app.js'), 'utf8')
+const notice = readFileSync(join(plugin, 'NOTICE'), 'utf8')
 
-// Approved measurements.
-assert.match(css, /--sidebar-width:\s*212px/)
-assert.match(css, /--sidebar-collapsed-width:\s*78px/)
-assert.match(css, /--topbar-height:\s*58px/)
-assert.match(css, /--detail-padding:\s*24px/)
-assert.match(css, /--chevron-size:\s*28px/)
-
-// Full-height shell with independently scrolling columns and a fixed chrome.
+// Approved colours and measurements.
+for (const [name, value] of Object.entries({
+  ink: '#f1f4f6', body: '#cfd5db', muted: '#9ba4ae', accent: '#66ccba',
+  line: '#2a323c', panel: '#171d25', deep: '#0a0f15', bg: '#0f141b',
+})) assert.match(css, new RegExp(`--${name}:\\s*${value}`))
+assert.match(css, /grid-template-columns:\s*232px/)
 assert.match(css, /height:\s*100(vh|dvh)/)
-assert.match(css, /\.column-body\s*\{[^}]*overflow-y:\s*auto/)
+assert.match(css, /overflow-wrap:\s*anywhere/)
 
-// Fonts are local: the page must work offline, and must not phone out for a webfont.
-assert.ok(!/fonts\.googleapis|fonts\.gstatic|https?:\/\//.test(css),
-  'app.css must not reference any remote resource')
-assert.match(css, /@font-face[\s\S]*IBM Plex Sans[\s\S]*\.\/fonts\//)
-assert.match(css, /@font-face[\s\S]*IBM Plex Mono[\s\S]*\.\/fonts\//)
+// Fonts are local: the page must work offline.
+assert.match(css, /@font-face[\s\S]*Geist[\s\S]*\.\/fonts\/Geist-Variable\.woff2/)
+assert.match(css, /\.\/fonts\/GeistMono-Variable\.woff2/)
+assert.ok(!/IBM Plex/.test(css + notice))
+assert.ok(!/https?:\/\//.test(css + html + js.replaceAll('http://www.w3.org/2000/svg', '')),
+  'the page must not reference any remote resource')
 
-// No inline script and no inline handlers: the CSP forbids them, so a regression here is a
-// blank page rather than a subtle bug.
+// Every stylesheet that ships is loaded.
+for (const name of readdirSync(ui).filter(file => file.endsWith('.css'))) {
+  assert.ok(html.includes(`href="./${name}"`), name + ' is not linked')
+}
+
+// The CSP forbids inline script, handlers and style attributes: one of them is a broken page.
 assert.ok(!/<script(?![^>]*src=)/.test(html), 'index.html must not contain inline script')
 assert.ok(!/\son[a-z]+=/i.test(html), 'index.html must not use inline event handlers')
+assert.ok(!/\sstyle=/.test(html) && !/setAttribute\('style'/.test(js))
 
 // Audit content is never injected as markup.
-assert.ok(!/innerHTML\s*=/.test(js), 'app.js must not assign innerHTML for report content')
-assert.ok(!/\beval\(|new Function\(/.test(js), 'app.js must not evaluate strings')
-
+assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML/.test(js), 'report content must stay text')
+assert.ok(!/\beval\(|new Function\(/.test(js), 'the page must not evaluate strings')
 console.log('issues-ui-parity: ok')
 
-// Interaction parity: dragging is optional, and the illegal move is refused client-side too.
+assert.ok(!/SECAUDIT \/|Workbench<\/span>/.test(html + js))
+assert.match(html, /Powered by TSS AI Lab/)
+const pages = [...js.matchAll(/\{ page: '\w+', label: '([^']+)'/g)].map(match => match[1])
+assert.deepEqual(pages, ['Issues', 'Audit runs', 'False positives', 'Hunters'])
+
+// Dragging is optional, and the illegal move is refused on the page too.
 assert.match(js, /addEventListener\('dragstart'/)
 assert.match(js, /addEventListener\('drop'/)
 assert.match(js, /ALLOWED_DROPS/, 'the drop rule must be explicit, not inferred at the drop site')
-assert.ok(/allowedActions/.test(js), 'buttons must come from the server-provided allowed actions')
+assert.match(js, /allowedActions/, 'buttons must come from the server-provided allowed actions')
 
-// Contextual back only when a parent exists.
-assert.match(js, /state\.stack\.length/)
-assert.ok(!/Back to issues|Back to run/.test(js), 'no extra literal back links')
-
-// Detail preserves the full text of every present section and invents nothing.
-assert.match(js, /white-space|pre-wrap|<pre/i)
-assert.ok(!/slice\(0,\s*\d+\)|substring\(/.test(js), 'detail text must never be truncated')
+// The finding page shows the full text with its line breaks.
+const cuts = readdirSync(ui).filter(name => name.endsWith('.js') && name !== 'format.js')
+  .filter(name => /slice\(0,\s*\d+\)|substring\(/.test(readFileSync(join(ui, name), 'utf8')))
+assert.deepEqual(cuts, [], 'report text must never be cut in the page code')
 assert.match(css, /white-space:\s*pre-wrap/)
-
 console.log('issues-ui-parity interactions: ok')
 
-// Every severity reads differently at a glance, and an undecided finding carries its own label
-// instead of the empty cell a refuted one has.
-for (const level of ['critical', 'high', 'medium', 'low', 'unsure']) {
-  assert.match(css, new RegExp('\\.severity\\.' + level + '\\s*\\{'), 'missing .severity.' + level)
+// Every severity reads differently at a glance, and an undecided finding carries its own label.
+const colorOf = level => {
+  const rule = css.match(new RegExp('\\.severity\\.' + level + '\\s*\\{([^}]*)\\}'))
+  assert.ok(rule, 'missing .severity.' + level)
+  return rule[1]
 }
-const colorOf = level => css.match(new RegExp('\\.severity\\.' + level + '\\s*\\{([^}]*)\\}'))[1]
-assert.notEqual(colorOf('medium'), colorOf('low'), 'Medium and Low must not share a color')
+assert.equal(new Set(['critical', 'high', 'medium', 'low', 'unsure'].map(colorOf)).size, 5)
 assert.match(js, /'Unsure'/)
-assert.ok(!/card\.severity === 'High' \? ' high'/.test(js), 'severity class must cover every level')
-
 console.log('issues-ui-parity severity labels: ok')
 
-// Only the board bounds a lane's height. Elsewhere (false positives, run detail) the lane list
-// is as tall as its cards and never scrolls itself, so overscroll containment there swallows the
-// wheel instead of handing it to the page: the list becomes unscrollable.
+// Only the board bounds a lane's height. Containing the scroll of a list that never scrolls
+// itself swallows the wheel instead of handing it to the page.
 const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)]
-const containing = rules.filter(([, sel, body]) =>
-  /\.column-body/.test(sel) && /overscroll-behavior:\s*contain/.test(body))
-assert.ok(containing.length > 0, 'the board lane must still contain its own scroll')
-for (const [, sel] of containing) {
-  assert.match(sel, /\.board-view/, 'lane scroll containment must be scoped to the board view')
+const containing = rules.filter(([, , body]) => /overscroll-behavior:\s*contain/.test(body))
+assert.ok(containing.length > 0, 'a board lane must contain its own scroll')
+for (const [, selector, body] of containing) {
+  assert.match(selector, /\.lane-cards/)
+  assert.match(body, /overflow-y:\s*auto/)
 }
-
 console.log('issues-ui-parity scroll scope: ok')
