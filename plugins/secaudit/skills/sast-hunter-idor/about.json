@@ -1,0 +1,27 @@
+{
+  "name": "Broken object access",
+  "group": "Access and identity",
+  "summary": "Finds endpoints that take an ID from the user without checking who owns the record.",
+  "looksFor": [
+    {
+      "label": "Routes with an ID in the path",
+      "example": "/invoices/:id"
+    },
+    {
+      "label": "Records read, changed or deleted by a user-supplied ID",
+      "example": "findById(req.params.id)"
+    },
+    {
+      "label": "IDs taken from the request body or query",
+      "example": "req.body.userId"
+    },
+    {
+      "label": "GraphQL operations that accept an ID"
+    },
+    {
+      "label": "Files or resources requested by name or path"
+    }
+  ],
+  "method": "It finds every handler that uses an ID from the user, then follows the code from route to database to see whether ownership of that record is checked.",
+  "ignores": "Endpoints that are public by design, admin-only endpoints behind a role check, and endpoints that only use the signed-in user's own ID."
+}

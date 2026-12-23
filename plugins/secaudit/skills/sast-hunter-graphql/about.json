@@ -1,0 +1,24 @@
+{
+  "name": "GraphQL injection",
+  "group": "Injection",
+  "summary": "Finds GraphQL operations whose text is assembled from user input.",
+  "looksFor": [
+    {
+      "label": "Operation text built by joining or interpolating strings",
+      "example": "`query { user(id: \"${id}\") { name } }`"
+    },
+    {
+      "label": "Dynamic text passed to the GraphQL engine",
+      "example": "graphql(schema, dynamicString)"
+    },
+    {
+      "label": "Requests to other services with a constructed query",
+      "example": "axios.post(url, { query: builtFromInput })"
+    },
+    {
+      "label": "Stored operations loaded by a user-supplied key without an allowlist"
+    }
+  ],
+  "method": "It first checks whether the project uses GraphQL and stops if it does not. Otherwise it finds operations with dynamic text and traces whether a user can influence that text.",
+  "ignores": "Fixed operations that receive user input only as variables. Database problems inside resolvers belong to other hunters."
+}

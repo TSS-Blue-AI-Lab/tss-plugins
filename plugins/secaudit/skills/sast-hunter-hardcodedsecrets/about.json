@@ -1,0 +1,36 @@
+{
+  "name": "Hardcoded secrets",
+  "group": "Data and logic",
+  "summary": "Finds API keys, tokens and passwords written into the code, both in what ships to browsers or mobile apps and in server code.",
+  "looksFor": [
+    {
+      "label": "Values in a known key format",
+      "example": "AKIA…, ghp_…, sk_live_…"
+    },
+    {
+      "label": "Private keys",
+      "example": "-----BEGIN PRIVATE KEY-----"
+    },
+    {
+      "label": "Connection strings that contain a password",
+      "example": "postgres://user:password@host"
+    },
+    {
+      "label": "Secret-sounding variables with a fixed value",
+      "example": "client_secret = \"…\""
+    },
+    {
+      "label": "Long random strings used for authentication"
+    },
+    {
+      "label": "Fallback passwords used when a setting is missing",
+      "example": "os.getenv(\"DB_PASSWORD\", \"…\")"
+    },
+    {
+      "label": "Secrets in config, container and pipeline files",
+      "example": ".env, Dockerfile"
+    }
+  ],
+  "method": "It collects every possible secret in the code, then checks whether each one is real, who can read it and what it opens.",
+  "ignores": "Placeholders, values read from environment variables, keys designed to be public, and values that only work on a developer's own computer. Encryption keys in server code belong to the Weak cryptography hunter, and JWT secrets to the Insecure token check hunter."
+}

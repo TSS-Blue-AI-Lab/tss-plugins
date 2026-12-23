@@ -1,0 +1,35 @@
+{
+  "name": "Unsafe pipelines",
+  "group": "Data and logic",
+  "summary": "Finds ways an outsider, or a changed dependency, can run commands in a build pipeline or take its secrets.",
+  "looksFor": [
+    {
+      "label": "Outsiders' text placed in a script",
+      "example": "${{ github.event.issue.title }}"
+    },
+    {
+      "label": "Pull request code that runs with secrets or write access",
+      "example": "pull_request_target"
+    },
+    {
+      "label": "Results of an untrusted run used in a trusted one"
+    },
+    {
+      "label": "Actions, images or scripts that can change later",
+      "example": "curl … | sh"
+    },
+    {
+      "label": "More rights than the job needs",
+      "example": "write-all"
+    },
+    {
+      "label": "Pull request code on your own build machines",
+      "example": "runs-on: self-hosted"
+    },
+    {
+      "label": "Secrets in logs, artifacts or the pipeline file"
+    }
+  ],
+  "method": "For each pipeline job, it notes who can start it, what it holds and what it takes from outside. A flaw needs all three: a way in, an outsider or a changeable dependency, and something worth taking.",
+  "ignores": "Pull request code that runs without secrets and with read access only, settings that exist only on the platform, and known vulnerable package versions."
+}

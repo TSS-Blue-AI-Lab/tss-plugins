@@ -1,0 +1,30 @@
+{
+  "name": "Missing authorisation",
+  "group": "Access and identity",
+  "summary": "Finds routes with no sign-in check, admin functions that regular users can reach, and checks that let requests through when they fail.",
+  "looksFor": [
+    {
+      "label": "Admin or internal routes without a role check",
+      "example": "/admin, /internal"
+    },
+    {
+      "label": "User management open to regular users"
+    },
+    {
+      "label": "Settings, billing or system actions without a permission check"
+    },
+    {
+      "label": "Routes that expose data about all users or orders"
+    },
+    {
+      "label": "One method protected and another left open",
+      "example": "GET protected, DELETE open"
+    },
+    {
+      "label": "Checks that let the request through when something goes wrong",
+      "example": "role = data.get(\"role\", \"admin\")"
+    }
+  ],
+  "method": "It maps every endpoint together with its sign-in and role checks, then verifies that those checks are actually enforced.",
+  "ignores": "Pages meant to be public, such as login and registration, static files and health checks. Access to another user's records belongs to the Broken object access hunter."
+}

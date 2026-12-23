@@ -1,0 +1,24 @@
+{
+  "name": "Template injection",
+  "group": "Injection",
+  "summary": "Finds templates rendered from text that a user can influence, which can lead to code running on the server.",
+  "looksFor": [
+    {
+      "label": "Templates rendered from a variable",
+      "example": "render_template_string(text)"
+    },
+    {
+      "label": "Templates compiled from a variable",
+      "example": "Handlebars.compile(text)"
+    },
+    {
+      "label": "Template or view names built from a variable",
+      "example": "return \"user/\" + lang + \"/page\""
+    },
+    {
+      "label": "Custom templates saved by users and rendered later"
+    }
+  ],
+  "method": "It finds every place where the template itself is variable, then traces whether a user can influence that text. Filtering out template symbols does not count as protection.",
+  "ignores": "Fixed templates that receive user input only as values."
+}
