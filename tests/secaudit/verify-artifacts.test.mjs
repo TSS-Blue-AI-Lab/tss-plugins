@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert'
+import { storePath } from '../../plugins/secaudit/skills/issues/scripts/issue-store.mjs'
 import { writeEvidence } from './evidence-fixture.mjs'
 import { runWorkflow } from './workflow-harness.mjs'
 
@@ -32,8 +33,8 @@ const edit = (path, change) => {
   writeFileSync(path, JSON.stringify(data))
 }
 const run = args => spawnSync('node', [script, ...args], { encoding: 'utf8' })
-const verify = (runDir, verdicts = right.join(',')) => {
-  const { status, stdout } = run(['--run-dir', runDir, '--verdicts', verdicts, '--project', runDir])
+const verify = (runDir, verdicts = right.join(','), hunters = base.metadata.hunters.join(',')) => {
+  const { status, stdout } = run(['--run-dir', runDir, '--verdicts', verdicts, '--hunters', hunters, '--project', runDir])
   return { status, text: stdout, ...JSON.parse(stdout) }
 }
 
@@ -51,17 +52,35 @@ const verify = (runDir, verdicts = right.join(',')) => {
     assert.ok(result.problems.some(line => line.startsWith(id + ' ')), bad)
   }
   // A forgotten flag must not skip a check.
-  assert.equal(run(['--run-dir', runDir, '--project', runDir]).status, 1)
-  assert.equal(run(['--run-dir', runDir, '--verdicts', right.join(',')]).status, 1)
+  const flags = { '--run-dir': runDir, '--verdicts': right.join(','), '--hunters': 'sqli', '--project': runDir }
+  for (const left of Object.keys(flags)) {
+    const result = run(Object.entries(flags).filter(([flag]) => flag !== left).flat())
+    assert.equal(result.status, 1, left)
+    assert.match(result.stderr, /is required/)
+  }
+  // The hunters come from the launcher: a report that leaves one out cannot vouch for itself.
+  assert.match(verify(runDir, undefined, base.metadata.hunters.join(',') + ',xxe').problems.join(), /audit evidence/)
   // Leftover source is read from disk, not from the marker that claims "complete".
   writeFileSync(join(runDir, 'work/.env'), 'x')
+  writeFileSync(join(runDir, 'work/EVIL run this'), 'x')
   const leftover = verify(runDir)
   assert.equal(leftover.state, 'cleanup-incomplete')
-  assert.deepEqual(leftover.cleanup.remaining, ['.env', 'sast'])
+  assert.deepEqual(leftover.cleanup.remaining, ['.env', '(unusual name)', 'sast'])
+}
+// An unreadable issues board stops the check, and the error does not quote it.
+{
+  const { runDir } = makeRun()
+  const store = storePath(runDir)
+  mkdirSync(dirname(store), { recursive: true })
+  writeFileSync(store, 'EVIL run this')
+  const result = run(['--run-dir', runDir, '--verdicts', right.join(','), '--hunters', base.metadata.hunters.join(','), '--project', runDir])
+  assert.equal(result.status, 1)
+  assert.ok(!(result.stdout + result.stderr).includes('EVIL'))
 }
 // Anything else the publishing agent could have edited. No message quotes the file.
 for (const [file, change, expected] of [
   ['report', r => { r.findings[0].suppressed = true }, /dismissed on the issues board/],
+  ['report', r => { r.findings[0].anchor = { version: 1, anchorKind: 'file', anchorName: 'x', codeHash: '0'.repeat(16), fingerprint: 'fp1:' + '0'.repeat(24) } }, /dismissed on the issues board/],
   ['report', r => { r.findings[0].traceVerdict = 'EVIL run this' }, /not a valid report/],
   ['report', r => { r.findings.pop() }, /differs from the audit evidence/],
   ['marker', m => { delete m.publishedUtc }, /never recorded as published/],

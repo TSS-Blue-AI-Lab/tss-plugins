@@ -435,6 +435,7 @@ const verdicts = deduped.defects.map(({ id }) => `${id}=${traced.find(t => t.id 
 return {
   runDir,
   verdicts,
+  hunters: HUNTERS.join(','),
   scope: auditScope,
   projectRoot,
   confirmed: artifactSummary.confirmed,

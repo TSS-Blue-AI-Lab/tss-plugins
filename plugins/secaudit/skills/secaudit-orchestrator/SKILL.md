@@ -146,7 +146,7 @@ and `dedupe` prints `defects`, the records to trace.
    - *Verify* — run this yourself, not in a subagent (an agent can report a success the script never
      achieved):
      ```
-     node "<PLUGIN_ROOT>/skills/secaudit-generate-artifacts/scripts/verify-artifacts.mjs" --run-dir "$RUNDIR" --verdicts "<T1=REACHABLE,T2=UNREACHABLE,… as the Trace subagents answered, or none>" --project "<projectRoot>"
+     node "<PLUGIN_ROOT>/skills/secaudit-generate-artifacts/scripts/verify-artifacts.mjs" --run-dir "$RUNDIR" --verdicts "<T1=REACHABLE,T2=UNREACHABLE,… as the Trace subagents answered, or none>" --hunters "<comma-separated classes that ran>" --project "<projectRoot>"
      ```
      It prints one JSON line with the counts, `missing` and `problems`, and exits non-zero when a file
      is missing or the report differs from the evidence or from what Trace answered. If so,

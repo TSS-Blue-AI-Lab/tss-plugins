@@ -231,10 +231,10 @@ stop and re-launch with the correct `hunters:` array.
 ## Step 4 — report back
 
 First check the published report. The agent that wrote it read text from the audited code, and it can
-report a success the script never achieved. `<verdicts>` comes from the workflow result, unchanged:
+report a success the script never achieved. `<verdicts>` and `<hunters>` come from the workflow result, unchanged:
 
 ```
-node "<PLUGIN_ROOT>/skills/secaudit-generate-artifacts/scripts/verify-artifacts.mjs" --run-dir "<runDir>" --verdicts "<verdicts>" --project "<projectRoot>"
+node "<PLUGIN_ROOT>/skills/secaudit-generate-artifacts/scripts/verify-artifacts.mjs" --run-dir "<runDir>" --verdicts "<verdicts>" --hunters "<hunters>" --project "<projectRoot>"
 ```
 
 If it exits non-zero, the audit failed: name the `missing` files and the `problems`, send no result table, do not update the board, and stop.

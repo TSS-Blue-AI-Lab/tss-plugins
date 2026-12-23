@@ -9,6 +9,7 @@ import { readFile, readdir, stat } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { readMarker } from '../../run/scripts/run-paths.mjs'
+import { fingerprintFor } from '../../issues/scripts/fingerprint.mjs'
 import { markSuppressed, suppressedIndex } from '../../issues/scripts/known-issues.mjs'
 import { reconcileFindings } from './reconcile-findings.mjs'
 import { summaryFor, validateReportData } from './report-contract.mjs'
@@ -49,7 +50,11 @@ async function readReport(runDir) {
 
 async function countFalseDismissals(report, projectRoot) {
   const expected = markSuppressed(report, await suppressedIndex(projectRoot)).findings
-  return report.findings.filter((f, i) => Boolean(f.suppressed) !== expected[i].suppressed
+  // A fingerprint copied from a dismissed issue would match it, so it has to belong to this finding.
+  // ponytail: a flaw of the same class in the same file could still borrow one. Recompute the anchor
+  // from the audited source to close that.
+  const borrowed = f => Boolean(f.anchor) && f.anchor.fingerprint !== fingerprintFor({ class: f.class, path: f.path, ...f.anchor })
+  return report.findings.filter((f, i) => borrowed(f) || Boolean(f.suppressed) !== expected[i].suppressed
     || (f.suppressedIssueId ?? null) !== expected[i].suppressedIssueId).length
 }
 
@@ -59,9 +64,9 @@ async function countFalseDismissals(report, projectRoot) {
 // ponytail: an agent with a shell could still edit the evidence and the report consistently. Closing
 // that needs publish to run outside any agent.
 export async function verifyArtifacts(options) {
-  const { runDir, verdicts, projectRoot } = options ?? {}
+  const { runDir, verdicts, hunters, projectRoot } = options ?? {}
   // Required, so that a forgotten flag cannot skip a check.
-  for (const [name, value] of Object.entries({ runDir, verdicts, projectRoot })) {
+  for (const [name, value] of Object.entries({ runDir, verdicts, hunters, projectRoot })) {
     if (typeof value !== 'string' || value.length === 0) throw new Error('verify-artifacts: ' + name + ' is required')
   }
   const sizes = {}
@@ -75,19 +80,21 @@ export async function verifyArtifacts(options) {
   if (!report) return { sizes, missing, problems: ['report-data.json is not a valid report'] }
 
   const problems = changedVerdicts(verdicts, report.findings)
-  const lost = (await reconcileFindings({ runDir, stage: 'report', hunters: report.metadata.hunters })).problems.length
+  const lost = (await reconcileFindings({ runDir, stage: 'report', hunters: hunters.split(',') })).problems.length
   if (lost) problems.push(`the report differs from the audit evidence in ${lost} place(s)`)
   const dismissed = await countFalseDismissals(report, projectRoot)
   if (dismissed) problems.push(`${dismissed} finding(s) do not match what people dismissed on the issues board`)
   if (!(await readMarker(runDir))?.publishedUtc) problems.push('the run was never recorded as published')
 
-  const remaining = (await readdir(join(runDir, 'work'))).sort()
-  const state = remaining.every(name => name === 'sast') ? 'complete' : 'cleanup-incomplete'
+  // These names come from the audited project, so only plain ones are repeated.
+  const entries = (await readdir(join(runDir, 'work'))).sort()
+  const remaining = entries.map(name => (/^[\w.-]{1,64}$/.test(name) ? name : '(unusual name)'))
+  const state = entries.every(name => name === 'sast') ? 'complete' : 'cleanup-incomplete'
   return { sizes, missing, problems, ...summaryFor(report.findings), state, cleanup: { remaining } }
 }
 
 function parseArgs(argv) {
-  const flags = { '--run-dir': 'runDir', '--verdicts': 'verdicts', '--project': 'projectRoot' }
+  const flags = { '--run-dir': 'runDir', '--verdicts': 'verdicts', '--hunters': 'hunters', '--project': 'projectRoot' }
   const options = {}
   for (let i = 0; i < argv.length; i++) {
     const key = flags[argv[i]]
@@ -105,7 +112,9 @@ if (isMain) {
       if (result.missing.length || result.problems.length) process.exitCode = 1
     })
     .catch(err => {
-      console.error(err.message)
+      // Any other error can quote a file, such as a JSON parse error.
+      console.error(err.message.startsWith('verify-artifacts: ') ? err.message
+        : 'verify-artifacts: a file of the run or the issues board could not be read')
       process.exitCode = 1
     })
 }
