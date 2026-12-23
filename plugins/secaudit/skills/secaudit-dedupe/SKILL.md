@@ -38,9 +38,11 @@ a location. `[NOT-A-DEFECT]` findings stay dropped, as before.
     ## Unsure (needs manual review)
 
     ### [UNSURE] Possible SSRF in webhook dispatcher (Jobs/WebhookSender.cs:88)
+    **Class:** ssrf
     **Challenge:** Destination host comes from a config value of unclear origin; cannot confirm if user-influenced.
 
 Rules:
+- Every record, DEFECT and UNSURE, names its `**Class:**`: the prefix of the results file it came from.
 - List every merged location under `**Variants:**` as an exact `path:line`, comma-separated. A
   finding that is neither a record nor a listed variant counts as lost and blocks the report.
 - Preserve the `**Challenge:**` reason on the primary record.

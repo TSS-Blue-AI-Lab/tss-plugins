@@ -21,6 +21,7 @@ const UNCHALLENGED = [
   'EXPLOITABLE', 'LIKELY EXPLOITABLE', 'NOT EXPLOITABLE',
 ]
 const HEADING = new RegExp('^#{2,4}\\s*\\[(' + [...VERDICTS, ...UNCHALLENGED].join('|') + ')\\]\\s*(.*)$')
+const KNOWN_TAG = new RegExp('\\[\\s*(?:' + [...VERDICTS, ...UNCHALLENGED].join('|') + ')\\s*\\]', 'i')
 const TRACE_LINE = /^[\s*-]*\*\*Trace:\*\*[\s*`]*(REACHABLE|UNREACHABLE|NEEDS-PROOF)\b/gm
 
 const where = f => f.path + ':' + f.line
@@ -42,6 +43,16 @@ function headingLocation(text) {
   return null
 }
 
+// A heading that is meant as a finding but does not match HEADING. Reading it as prose would lose
+// the finding silently. Level 4+ needs an explicit tag: records use those levels for sub-sections.
+function looksLikeFinding(line) {
+  const [, hashes, text] = line.match(/^\s*(#{1,6})\s*(.*)$/) ?? []
+  if (!hashes) return false
+  if (KNOWN_TAG.test(text)) return true
+  return hashes.length === 3
+    && (/^[^\w[]*(?:\[[A-Z][A-Z -]+\]|(?:DEFECT|NOT-A-DEFECT|UNSURE)\b)/.test(text) || headingLocation(text) != null)
+}
+
 function parseRecords(markdown, { file, work, cls = null }, problems) {
   // Agents sometimes cite the absolute path of the isolated copy; the report uses relative paths.
   const root = work.replaceAll('\\', '/').replace(/\/$/, '') + '/'
@@ -50,6 +61,11 @@ function parseRecords(markdown, { file, work, cls = null }, problems) {
   let current = null
   for (const line of text.split(/\r?\n/)) {
     const match = line.match(HEADING)
+    if (!match && looksLikeFinding(line)) {
+      current = null
+      problems.push(file + ': unrecognized finding heading: ' + line.trim())
+      continue
+    }
     if (!match) {
       if (/^#{1,2}\s/.test(line)) current = null
       if (current) current.body += line + '\n'
@@ -74,13 +90,12 @@ function parseRecords(markdown, { file, work, cls = null }, problems) {
   }))
 }
 
-// An UNSURE record in deduped.md carries no class, so a missing class matches any.
 const sameFinding = (a, b) => a.verdict === b.verdict && a.path === b.path && a.line === b.line
-  && (a.class == null || b.class == null || a.class === b.class)
+  && a.class === b.class
 
 function listsVariant(record, finding) {
   if (record.verdict !== 'DEFECT' || finding.verdict !== 'DEFECT') return false
-  if (record.class && record.class !== finding.class) return false
+  if (record.class !== finding.class) return false
   const variants = record.body.split('**Variants:**')[1]?.split(/\*\*(?:Challenge|Trace):/)[0] ?? ''
   // Whole tokens only: a.js:5 is neither a.js:55 nor lib/a.js:5.
   // Split on separators first, so a path with a space stays whole; then on spaces, for "a.js:5 note".
@@ -107,7 +122,7 @@ function checkDedupe(results, deduped, problems) {
     }
   }
   for (const record of deduped) {
-    if (record.verdict === 'DEFECT' && !record.class) {
+    if (!record.class) {
       problems.push('deduped.md: ' + describe(record) + ' has no **Class:** value')
     }
     if (!results.some(f => sameFinding(f, record))) {

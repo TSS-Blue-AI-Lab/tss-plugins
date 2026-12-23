@@ -107,6 +107,42 @@ for (const finding of base.findings) {
   assert.match(await problems(runDir, 'dedupe'), /not challenged/)
 }
 
+// A finding heading in an unexpected shape must be reported, not read as prose.
+for (const heading of [
+  '### [Defect] Odd case (a.py:1)', '### **[DEFECT]** Bold (a.py:1)', '### DEFECT: No brackets (a.py:1)',
+  '##### [DEFECT] Too deep (a.py:1)', '### 1. [UNSURE] Numbered (a.py:1)', '### [CONFIRMED] Invented tag',
+  '### No tag at all (a.py:1)', ' ### [DEFECT] Indented (a.py:1)',
+]) {
+  const { runDir, sast } = makeRun()
+  edit(join(sast, 'sqli-results.md'), t => t + '\n' + heading + '\n')
+  assert.match(await problems(runDir, 'dedupe'), /unrecognized finding heading/, heading)
+}
+// Ordinary headings stay ordinary.
+{
+  const { runDir, sast } = makeRun()
+  edit(join(sast, 'sqli-results.md'), t => t.replace('## Round 1', '# SQLi Results: [Demo]\n\n## Round 1')
+    + '\n### Files read\n#### Vulnerable code (a.py:1)\n### Use of items[0]\n')
+  assert.equal(await problems(runDir), '')
+}
+
+// Two hunters unsure about the same line are two findings; one record cannot stand for both.
+{
+  const { runDir, sast } = makeRun()
+  const unsure = base.findings.find(f => f.challengeVerdict === 'UNSURE')
+  const other = hunters.find(h => h !== unsure.class)
+  edit(join(sast, other + '-results.md'), t => t
+    + `\n### [UNSURE] Other doubt (${unsure.path}:${unsure.line})\n**Challenge:** unclear.\n`)
+  const lost = new RegExp(other + ' ' + unsure.path + ':' + unsure.line + ' is missing from deduped')
+  assert.match(await problems(runDir, 'dedupe'), lost)
+  assert.match(await problems(runDir, 'report'), lost)
+}
+// So every record in deduped.md names its class, UNSURE included.
+{
+  const { runDir, sast } = makeRun()
+  edit(join(sast, 'deduped.md'), t => t.replace(/(### \[UNSURE\][^\n]*\n)\*\*Class:\*\*[^\n]*\n/, '$1'))
+  assert.match(await problems(runDir, 'dedupe'), /\[UNSURE\].*has no \*\*Class:\*\*/)
+}
+
 // Locations as agents really write them: route-group parens, ranges, the absolute work path.
 {
   const { runDir, sast } = makeRun()

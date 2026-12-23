@@ -23,7 +23,7 @@ export function dedupedMarkdown(findings) {
       '',
     ]),
     '## Unsure (needs manual review)', '',
-    ...unsure.flatMap(f => [heading(f), `**Challenge:** ${f.challengeReason}`, '']),
+    ...unsure.flatMap(f => [heading(f), `**Class:** ${f.class}`, `**Challenge:** ${f.challengeReason}`, '']),
   ].join('\n')
 }
 
