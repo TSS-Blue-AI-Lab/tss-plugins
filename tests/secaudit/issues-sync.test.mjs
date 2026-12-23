@@ -46,6 +46,8 @@ assert.deepEqual(second.summary,
   { new: 0, repeat: 0, reopened: 0, suppressed: 0, ambiguous: 0, refuted: 0, unrefuted: 0 })
 assert.equal(second.store.issues.length, 2)
 
+assert.equal(second.store.revision, first.store.revision, 'a sync without news does not write')
+
 // A broken run is listed as unavailable and does not stop the others.
 const broken = join(project, '.secaudit', 'runs', '20260301T000000Z-cccccccc')
 mkdirSync(join(broken, 'work', 'sast'), { recursive: true })

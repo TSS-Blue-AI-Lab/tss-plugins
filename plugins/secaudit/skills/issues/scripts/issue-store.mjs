@@ -151,6 +151,19 @@ function createIssue(observation, runCreatedUtc, ambiguous) {
   }
 }
 
+// Fills in what an older version did not record, or what was not known yet. Returns the same array
+// when there is nothing to add, so a sync without news writes nothing.
+function withRunFacts(importedRuns, importedRun) {
+  const recorded = importedRuns.find(r => r.runId === importedRun.runId)
+  const facts = {
+    scope: recorded.scope ?? importedRun.scope ?? [],
+    hunters: recorded.hunters ?? importedRun.hunters ?? [],
+    publishedUtc: recorded.publishedUtc ?? importedRun.publishedUtc ?? null,
+  }
+  if (Object.keys(facts).every(key => recorded[key] === facts[key])) return importedRuns
+  return importedRuns.map(r => (r === recorded ? { ...r, ...facts } : r))
+}
+
 export function ingestRun(store, importedRun) {
   if (importedRun.status !== 'ok') return { store, outcomes: [] }
   const seen = new Set()
@@ -184,13 +197,13 @@ export function ingestRun(store, importedRun) {
     })
   }
   const alreadyRecorded = store.importedRuns.some(r => r.runId === importedRun.runId)
-  if (outcomes.length === 0 && alreadyRecorded) return { store, outcomes }
-  const importedRuns = alreadyRecorded ? store.importedRuns : [...store.importedRuns, {
+  const importedRuns = withRunFacts(alreadyRecorded ? store.importedRuns : [...store.importedRuns, {
     runId: importedRun.runId,
     createdUtc: importedRun.createdUtc,
     importedUtc: importedRun.createdUtc,
     observationCount: importedRun.observations.length,
-  }]
+  }], importedRun)
+  if (outcomes.length === 0 && importedRuns === store.importedRuns) return { store, outcomes }
   return { store: { ...store, issues, importedRuns }, outcomes }
 }
 

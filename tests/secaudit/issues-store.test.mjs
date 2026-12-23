@@ -23,6 +23,28 @@ const run = (runId, createdUtc, observations) => ({
   runId, runDir: '/x/' + runId, createdUtc, target: '/p', scope: [], status: 'ok', observations,
 })
 
+// The facts of a run are kept with it. A run recorded by an older version gets them at the next import,
+// a later publish time is added, and nothing else changes.
+{
+  const imported = { ...run('r1', '2026-01-01T00:00:00Z', [obs()]),
+    scope: ['src'], hunters: ['sqli', 'idor'], publishedUtc: '2026-01-01T00:20:00Z' }
+  const { store: recorded } = ingestRun(emptyStore(), imported)
+  const { scope, hunters, publishedUtc } = recorded.importedRuns[0]
+  assert.deepEqual({ scope, hunters, publishedUtc },
+    { scope: ['src'], hunters: ['sqli', 'idor'], publishedUtc: '2026-01-01T00:20:00Z' })
+  const old = { ...recorded, importedRuns: recorded.importedRuns.map(({ hunters, publishedUtc, scope, ...rest }) => rest) }
+  const early = ingestRun(old, { ...imported, publishedUtc: null })
+  assert.equal(early.store.importedRuns[0].publishedUtc, null)
+  for (const before of [old, early.store]) {
+    const filled = ingestRun(before, imported)
+    assert.deepEqual(filled.outcomes, [])
+    assert.deepEqual(filled.store.importedRuns, recorded.importedRuns)
+    assert.equal(filled.store.issues, before.issues)
+    // The next time there is nothing to write.
+    assert.equal(ingestRun(filled.store, imported).store, filled.store)
+  }
+}
+
 // A first observation creates an inbox issue.
 let store = emptyStore()
 let out = ingestRun(store, run('r1', '2026-01-01T00:00:00Z', [obs()]))

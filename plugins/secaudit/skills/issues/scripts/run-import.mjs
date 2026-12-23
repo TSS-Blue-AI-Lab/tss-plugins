@@ -76,7 +76,9 @@ export async function importRun(runDir) {
     runDir,
     createdUtc: marker.createdUtc ?? null,
     target: marker.target ?? null,
+    publishedUtc: marker.publishedUtc ?? null,
     scope: marker.scope ?? [],
+    hunters: reportData.metadata.hunters,
     status: 'ok',
     observations: reportData.findings.map(f => toObservation(f, runId)),
   }

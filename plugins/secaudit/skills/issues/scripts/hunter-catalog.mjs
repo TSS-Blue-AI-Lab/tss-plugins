@@ -1,5 +1,5 @@
 // plugins/secaudit/skills/issues/scripts/hunter-catalog.mjs
-// The text the Workbench shows people about each hunter: one about.json next to that hunter's
+// The text the issues board shows people about each hunter: one about.json next to that hunter's
 // SKILL.md. A hunter without readable text is a broken install, so it throws instead of hiding.
 import { readFile } from 'node:fs/promises'
 import { ALL_HUNTERS } from '../../secaudit-generate-artifacts/scripts/report-contract.mjs'

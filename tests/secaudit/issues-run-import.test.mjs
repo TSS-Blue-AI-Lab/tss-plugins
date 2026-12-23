@@ -38,6 +38,17 @@ assert.equal(legacy.observations[0].fingerprintKind, 'legacy')
 assert.ok(legacy.observations[0].fingerprint.startsWith('legacy1:'))
 assert.equal(legacy.observations[0].observationId, fixture.findings[0].id)
 
+// What the runs page shows comes along; a run without a publish time says so.
+assert.deepEqual(legacy.hunters, fixture.metadata.hunters)
+assert.equal(legacy.publishedUtc, null)
+{
+  const dir = makeRun({ layout: 'current', runId: 'r-published' })
+  const markerPath = join(dir, 'secaudit-run.json')
+  const marker = JSON.parse(readFileSync(markerPath, 'utf8'))
+  writeFileSync(markerPath, JSON.stringify({ ...marker, publishedUtc: '2026-01-01T00:41:00.000Z' }), 'utf8')
+  assert.equal((await importRun(dir)).publishedUtc, '2026-01-01T00:41:00.000Z')
+}
+
 // Findings with anchors import under anchor identity.
 const anchored = await importRun(makeRun({
   layout: 'current',
