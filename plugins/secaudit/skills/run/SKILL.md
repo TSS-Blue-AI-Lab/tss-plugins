@@ -79,13 +79,14 @@ Print an order-of-magnitude line, e.g. `Est. full scan (N hunters, blindspot swe
 ~XXXk–YYYk tokens. Each hunter you leave out saves about ~YYk — trim the list below to
 cut cost.` Keep it a bracket, not false precision.
 
-**Map `extensions` + `manifests` to a RECOMMENDED subset** of these 14 classes:
-`businesslogic, fileupload, graphql, hardcodedsecrets, idor, jwt, missingauth, pathtraversal, rce, sqli, ssrf, ssti, xss, xxe`.
+**Map `extensions` + `manifests` to a RECOMMENDED subset** of these 15 classes:
+`businesslogic, crypto, fileupload, graphql, hardcodedsecrets, idor, jwt, missingauth, pathtraversal, rce, sqli, ssrf, ssti, xss, xxe`.
 Rule of thumb: always include `sqli, idor, missingauth, hardcodedsecrets`. Add `ssrf`/`rce`
 for services that make outbound calls or shell out; `xxe` when XML is parsed (`pom.xml`,
 `.csproj` hint at XML-heavy stacks); `graphql` only if a `.graphql` schema/endpoint exists;
 `fileupload`/`xss` only if upload or HTML-render surface exists (`.html`/`.cshtml` in
-`extensions`); `jwt` if tokens are issued/verified. Exclude classes with no matching
+`extensions`); `jwt` if tokens are issued/verified; `crypto` if the code encrypts or signs data,
+stores passwords, creates secret tokens or changes certificate checks. Exclude classes with no matching
 surface and say why.
 
 Also form a blindspot-sweep RECOMMENDATION: small/simple repo (few files, one service) →
@@ -94,9 +95,9 @@ blindspot sweep adds one more hunt+challenge round, with only the hunters that l
 
 ## Step 2 — ask the user (AskUserQuestion)
 
-`AskUserQuestion` allows at most **4 options per question**, so the 14 hunter classes cannot
+`AskUserQuestion` allows at most **4 options per question**, so the 15 hunter classes cannot
 all be shown as checkboxes. The user must still be able to SEE every available class — so the
-hunter question text MUST list all 14 valid class names verbatim. Never leave the user
+hunter question text MUST list all 15 valid class names verbatim. Never leave the user
 guessing what they can type.
 
 Ask these in one AskUserQuestion call — the target question only when Step 1 reported
@@ -129,10 +130,10 @@ Ask these in one AskUserQuestion call — the target question only when Step 1 r
    so the target, project root, and corpus hash keep referring to the real repository.
 
 1. **Hunters** (multiSelect). Question text MUST include:
-   - The full valid class list verbatim: `businesslogic, fileupload, graphql, hardcodedsecrets,
+   - The full valid class list verbatim: `businesslogic, crypto, fileupload, graphql, hardcodedsecrets,
      idor, jwt, missingauth, pathtraversal, rce, sqli, ssrf, ssti, xss, xxe`.
    - The same classes by plain name, so nobody has to know the codes: business logic flaws,
-     unsafe file upload, GraphQL injection, hardcoded secrets, access to other users' records
+     weak or misused cryptography, unsafe file upload, GraphQL injection, hardcoded secrets, access to other users' records
      (IDOR), JWT mistakes, missing login or permission checks, path traversal, remote code
      execution, SQL injection, server-side request forgery, template injection, cross-site
      scripting, XML external entities.
@@ -143,10 +144,10 @@ Ask these in one AskUserQuestion call — the target question only when Step 1 r
    Options (multiSelect; recommended first, labelled "(Recommended)"):
    1. **Recommended (N): `<your inspect-matched subset>`** — the classes with matching surface.
    2. **Core 4: `sqli, idor, missingauth, hardcodedsecrets`** — cheapest sensible floor.
-   3. **Full 14-class sweep** — everything (maps to `hunters: "all"`).
+   3. **Full 15-class sweep** — everything (maps to `hunters: "all"`).
 
    The user can tick presets or use Other to supply any custom subset by name. Validate typed
-   names against the 14-class list; drop unknowns and tell the user which you dropped. If multiple
+   names against the 15-class list; drop unknowns and tell the user which you dropped. If multiple
    presets are ticked, union them.
 
 2. **Blindspot Sweep** — "Run the optional Blindspot Sweep? Off is cheaper and the default."
@@ -178,7 +179,7 @@ the run:
 
 Call the workflow with the chosen config, passing the prepare fields through verbatim. The
 `hunters:` argument is MANDATORY — substitute the user's selected classes as a literal array
-(or the literal string `"all"` if they chose the full 14-class sweep):
+(or the literal string `"all"` if they chose the full 15-class sweep):
 
 ```
 Workflow({
@@ -209,7 +210,7 @@ mandatory: the workflow has no filesystem or environment access, so it cannot fi
 bundled skills and scripts — without it the run dies at the first agent dispatch.
 
 Do NOT omit `hunters:`. The workflow HARD-FAILS if `hunters` is missing or empty (it
-refuses to silently run all 14) — so a dropped selection errors immediately instead of
+refuses to silently run all 15) — so a dropped selection errors immediately instead of
 running an expensive full sweep. Pass `hunters: "all"` only when the user explicitly wants
 every class. `launchToken` is the handshake that authorizes the full pipeline — the
 workflow refuses to start without it, and nothing except this skill may supply it.
@@ -278,6 +279,9 @@ Details: <runDir>/trace.md (what ran) and <runDir>/work/sast/report-data.json (a
 - The counts, `state` and `cleanup` come from the line that `verify-artifacts.mjs` printed. Leave out
   rows whose count is 0. The table covers this run; the board covers every run, so the numbers can
   differ. When `sync` imported older runs too, say that its lines include them.
+- If `crypto` ran, add to the last line: `<runDir>/work/sast/crypto-results.md (## Inventory: the
+  cryptography in use, for planning a move to post-quantum algorithms)`. Those entries are not flaws, so
+  never count them as findings.
 - If nothing was confirmed and nothing needs a check, say that this audit found nothing in what it
   covered. Never claim the codebase is "secure."
 - If `state` is `cleanup-incomplete`, put a warning above the table: this run still holds a copy of

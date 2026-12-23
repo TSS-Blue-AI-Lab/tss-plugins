@@ -75,7 +75,7 @@ assert.ok(!/secaudit-feedback|feedback-tasks|phase\(\s*['"]Feedback/.test(src))
 assert.match(src, /challenge:\$\{cls\}/, 'per-hunter Challenge label')
 assert.ok(!/challenge:\$\{f\.file\}/.test(src), 'no per-finding Challenge fan-out')
 
-// 11. hunters REQUIRED: no silent all-14 default (guards a dropped launcher selection).
+// 11. hunters REQUIRED: no silent all-15 default (guards a dropped launcher selection).
 //     Asserted BEHAVIOURALLY below ("hunters is required") — a text-level negative regex is
 //     pinned to one spelling, and a positive one is satisfied by a comment.
 
@@ -160,7 +160,7 @@ console.log('PASS validate-workflow structural checks')
 // ===========================================================================================
 
 const ALL = [
-  'businesslogic', 'fileupload', 'graphql', 'hardcodedsecrets', 'idor', 'jwt',
+  'businesslogic', 'crypto', 'fileupload', 'graphql', 'hardcodedsecrets', 'idor', 'jwt',
   'missingauth', 'pathtraversal', 'rce', 'sqli', 'ssrf', 'ssti', 'xss', 'xxe',
 ]
 
@@ -246,8 +246,8 @@ for (const bad of ['abc', 'a'.repeat(63), 'a'.repeat(65), 'A'.repeat(64), 'a'.re
   )
 }
 
-// B4. hunters is REQUIRED — absent or empty is a hard fail. Silently substituting all 14 would
-// mask a launcher that dropped the user's selection (and cost 14 agents' tokens unasked).
+// B4. hunters is REQUIRED — absent or empty is a hard fail. Silently substituting all 15 would
+// mask a launcher that dropped the user's selection (and cost 15 agents' tokens unasked).
 for (const bad of [undefined, null, [], '', 'everything', {}, 0]) {
   const args = { ...PREPARED, hunters: bad }
   if (bad === undefined) delete args.hunters
@@ -258,7 +258,7 @@ for (const bad of [undefined, null, [], '', 'everything', {}, 0]) {
       assert.strictEqual(err.calls.length, 0, 'the hunters guard must fire before any agent is dispatched')
       return true
     },
-    `hunters=${JSON.stringify(bad) ?? 'undefined'} must be rejected, never defaulted to all 14`,
+    `hunters=${JSON.stringify(bad) ?? 'undefined'} must be rejected, never defaulted to all 15`,
   )
 }
 await assert.rejects(
@@ -267,10 +267,10 @@ await assert.rejects(
   'unknown hunter classes are rejected',
 )
 {
-  // 'all' is the ONLY way to get the full sweep, and it really does dispatch all 14.
+  // 'all' is the ONLY way to get the full sweep, and it really does dispatch all 15.
   const { calls } = await runWorkflow({ args: { ...PREPARED, hunters: 'all' } })
   const hunted = calls.filter(c => c.label.startsWith('hunt:')).map(c => c.label.slice(5))
-  assert.deepStrictEqual(hunted, ALL, "hunters:'all' runs exactly the 14 source hunters")
+  assert.deepStrictEqual(hunted, ALL, "hunters:'all' runs exactly the 15 source hunters")
 }
 {
   const { calls } = await runWorkflow({ args: { ...PREPARED, hunters: ['sqli'] } })

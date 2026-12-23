@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 
 export const ALL_HUNTERS = [
-  'businesslogic', 'fileupload', 'graphql', 'hardcodedsecrets', 'idor', 'jwt',
+  'businesslogic', 'crypto', 'fileupload', 'graphql', 'hardcodedsecrets', 'idor', 'jwt',
   'missingauth', 'pathtraversal', 'rce', 'sqli', 'ssrf', 'ssti', 'xss', 'xxe',
 ]
 const SEVERITIES = ['Critical', 'High', 'Medium', 'Low']

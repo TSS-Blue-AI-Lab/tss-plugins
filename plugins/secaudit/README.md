@@ -76,6 +76,7 @@ Severity runs from Critical to Low, by what a successful attack gives and who ca
 | Code | Vulnerability |
 |---|---|
 | `businesslogic` | Business logic flaws, such as changing a price or skipping a step |
+| `crypto` | Weak or misused cryptography, such as guessable reset codes or fast password hashes. Also lists the cryptography in use |
 | `fileupload` | Unsafe file upload |
 | `graphql` | GraphQL injection |
 | `hardcodedsecrets` | Keys and passwords in code that reaches the public, such as browser or mobile code |

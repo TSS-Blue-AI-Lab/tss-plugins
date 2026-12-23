@@ -23,6 +23,12 @@ For each record, start at a real external entry point named in architecture.md â
 HTTP handler, message-queue consumer, CLI arg, or file/import boundary â€” and trace the
 data path to the sink. Decide whether attacker-controlled input arrives unsanitized.
 
+**Cryptography (`crypto`).** These flaws often need no attacker input at the weak line. Ask instead
+whether someone outside can guess, read, intercept or forge what it protects, through a path in this
+code. If they first need a copy of the stored data (weak password hashes, reused nonces in a database),
+the flaw is still REACHABLE when real users' data passes through it. State that condition in the
+evidence, because the severity depends on it.
+
 v0 scope: reachability WITHIN this repository. (Cross-repo tracing over a symbol index
 into consumer repositories is a later upgrade.)
 

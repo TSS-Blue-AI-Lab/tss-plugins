@@ -566,8 +566,7 @@
           "file": "journal/vault.py",
           "code": "nonce = _nonce(owner)"
         }
-      ],
-      "note": "secaudit has no crypto hunter yet, so a miss is expected."
+      ]
     },
     {
       "id": "syn-06",
@@ -582,7 +581,7 @@
           "code": "rand.NewSource(time.Now().UnixNano())"
         }
       ],
-      "note": "secaudit has no crypto hunter yet, so a miss is expected. The same generator in mailer.go only spaces out retries and must not be reported."
+      "note": "The same generator in mailer.go only spaces out retries and must not be reported."
     }
   ]
 }

@@ -28,7 +28,7 @@
           "items": {
             "type": "string",
             "enum": [
-              "businesslogic", "fileupload", "graphql", "hardcodedsecrets", "idor", "jwt",
+              "businesslogic", "crypto", "fileupload", "graphql", "hardcodedsecrets", "idor", "jwt",
               "missingauth", "pathtraversal", "rce", "sqli", "ssrf", "ssti", "xss", "xxe"
             ]
           }
@@ -60,7 +60,7 @@
         "class": {
           "type": "string",
           "enum": [
-            "businesslogic", "fileupload", "graphql", "hardcodedsecrets", "idor", "jwt",
+            "businesslogic", "crypto", "fileupload", "graphql", "hardcodedsecrets", "idor", "jwt",
             "missingauth", "pathtraversal", "rce", "sqli", "ssrf", "ssti", "xss", "xxe"
           ]
         },
