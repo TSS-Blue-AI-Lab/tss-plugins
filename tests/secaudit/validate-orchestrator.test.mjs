@@ -46,4 +46,24 @@ assert.match(book, /one Challenger per Hunter/i, 'challenge fan-out is 1:1 per h
 assert.match(book, /corpus not pristine/, 'publication fails closed when the target changed')
 assert.match(book, /verify-artifacts\.mjs/, 'independent deliverables verification is part of the runbook')
 
+// Codex runs only what this file says, so each step the workflow or run skill takes must be here.
+const prepareLine = book.split('\n').find(l => l.includes('secaudit-runtime.mjs" prepare'))
+assert.match(prepareLine, /--scope/, 'prepare receives the scope; without it the whole target is audited')
+const template = readFileSync(join(root, 'skills/secaudit-orchestrator/references/hunter-prompt.tmpl.md'), 'utf8')
+for (const [name, text] of [['runbook', book], ['hunter template', template]]) {
+  assert.ok(!/sast-<class>/i.test(text), `${name}: hunter skills are named sast-hunter-<class>`)
+}
+assert.match(book, /known-issues\.md/, 'challengers read the dismissed findings')
+assert.match(book, /issues\/scripts\/sync\.mjs/, 'the issues board is synced after the run')
+const fixedCost = text => text.match(/FIXED ≈ (\d+k)/)[1]
+const launcher = readFileSync(join(root, 'skills/run/SKILL.md'), 'utf8')
+assert.equal(fixedCost(book), fixedCost(launcher), 'both clients estimate cost the same way')
+
+// Severity decides triage order, so the agent that assigns it needs one written scale.
+const generate = readFileSync(join(root, 'skills/secaudit-generate-artifacts/SKILL.md'), 'utf8')
+const rubric = generate.slice(generate.indexOf('## Severity'))
+for (const level of ['Critical', 'High', 'Medium', 'Low']) {
+  assert.match(rubric, new RegExp('^\\| \\*\\*' + level + '\\*\\* \\|', 'm'), level + ' is defined')
+}
+
 console.log('validate-orchestrator: OK')

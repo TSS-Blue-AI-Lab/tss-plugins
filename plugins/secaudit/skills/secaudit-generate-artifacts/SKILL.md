@@ -48,7 +48,7 @@ the human view is the `secaudit:issues` dashboard, which reads `report-data.json
    via `classifyFinding()`.
 4. Write `<work>/sast/report-data.json` and validate it against `report-data.schema.json`
    (call `validateReportData` from `report-contract.mjs`) before moving on. A finding that
-   fails validation (missing severity/impact/remediation for Confirmed or runtime-proof, a
+   fails validation (missing severity (see below)/impact/remediation for Confirmed or runtime-proof, a
    non-null severity on Refuted/defect-determination, etc.) means the assembly is wrong —
    fix the assembly, do not loosen the schema. That file is Generate's deliverable.
 5. Check that no finding was lost or changed on the way into the report:
@@ -58,6 +58,24 @@ the human view is the `secaudit:issues` dashboard, which reads `report-data.json
    ```
    Fix `report-data.json` until `problems` is empty. If the evidence itself is incomplete, stop
    and report that; never fill a gap with an invented verdict.
+
+## Severity
+Every Confirmed and `runtime-proof` finding needs one. Pick the first row whose description fits:
+
+| Severity | What a successful attack gives, and to whom |
+|---|---|
+| **Critical** | Anyone who can reach the service, without an account, runs code, reads or changes most stored data, or becomes an administrator. A live production secret exposed to the public counts. |
+| **High** | The same result, but the attacker needs an ordinary account. Or: anyone, with or without an account, reads or changes other users' sensitive data, or acts as another user. |
+| **Medium** | Real but limited harm: a small or less sensitive set of data, one victim at a time who must be tricked into acting, or a serious result that needs a privileged account or an unusual setup. |
+| **Low** | Little direct harm alone: minor information exposure, or a weakness that matters only combined with another. |
+
+- Judge from the Challenge reason, the Trace path and the code, never from the attack class. One
+  class can be any severity.
+- Use protections the evidence shows. Do not assume a gateway or firewall that nobody saw.
+- For `runtime-proof`, rate the result if the test succeeds. The open question is already shown by
+  its status, so do not lower the severity for it.
+- Between two rows, take the lower one unless the evidence shows the higher.
+- `impact` must state who can attack and what they get, so a reader can check the rating.
 
 ## Publish
 Owns copying, trace, pruning, and integrity verification. Run `publish-artifacts.mjs`
@@ -76,4 +94,4 @@ at Recon Prepare. It also refuses a report that does not match the stage evidenc
 without the `hunters` that ran. Running it again after a success changes nothing and prints the
 original result. On success it writes `<runDir>/trace.md` (corpus hash, coverage, template version, and the ledger file's
 contents verbatim), and prunes everything under `<work>` except `<work>/sast/`. It prints
-one JSON line `{confirmed, refuted, manualReview}` — that line is the stage result.
+one JSON line `{confirmed, refuted, manualReview, dismissed, state, cleanup}` — that line is the stage result.

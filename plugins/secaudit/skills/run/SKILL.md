@@ -73,7 +73,7 @@ in Step 2 before Step 3 writes anything.
 **Estimate the full-scan token cost and tell the user.** Rough, tunable heuristic:
 - `FIXED ≈ 150k` tokens — Recon + Dedupe + Trace + Generate Artifacts overhead.
 - `PER_HUNTER ≈ 40k + coverage.estimatedSourceTokens` — each hunter reads its skill + the relevant slices of source.
-- `est ≈ FIXED + nHunters × (40k + estimatedSourceTokens)`; the blindspot sweep roughly **doubles** the hunt+challenge portion.
+- `est ≈ FIXED + nHunters × (40k + estimatedSourceTokens)`; the blindspot sweep adds up to the hunt+challenge portion again, less when few hunters left gaps.
 
 Print an order-of-magnitude line, e.g. `Est. full scan (N hunters, blindspot sweep off):
 ~XXXk–YYYk tokens. Fewer hunters = proportionally fewer tokens — trim the list below to
@@ -90,7 +90,7 @@ surface and say why.
 
 Also form a blindspot-sweep RECOMMENDATION: small/simple repo (few files, one service) →
 recommend the blindspot sweep OFF; large or high-surface repo → recommend it ON. The
-blindspot sweep adds one more full hunt+challenge round targeting what the first round missed.
+blindspot sweep adds one more hunt+challenge round, with only the hunters that left gaps.
 
 ## Step 2 — ask the user (AskUserQuestion)
 

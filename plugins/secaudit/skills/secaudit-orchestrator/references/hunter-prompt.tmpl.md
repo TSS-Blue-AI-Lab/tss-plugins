@@ -17,5 +17,5 @@ You are the Hunt stage of the secaudit pipeline. Your results file feeds later C
 ## Per-Hunter block (varies by Hunter; append after the preamble)
 
 ```
-Hunter: "<CLASS>". Read the sast-<CLASS> skill's SKILL.md and execute its method against <WORK>. Write <WORK>/sast/<CLASS>-results.md ending in a ## Coverage section (Covered / Not covered / Shallow).
+Hunter: "<CLASS>". Read the sast-hunter-<CLASS> skill's SKILL.md and execute its method against <WORK>. Write <WORK>/sast/<CLASS>-results.md ending in a ## Coverage section (Covered / Not covered / Shallow).
 ```
