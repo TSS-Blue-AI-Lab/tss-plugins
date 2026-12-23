@@ -77,9 +77,9 @@ if (!pluginRoot.startsWith('/') && !/^[A-Za-z]:[\\/]/.test(pluginRoot)) {
 // the workflow sandbox has no filesystem or env access, so the run skill passes this in.
 const SKILLS = pluginRoot + '/skills'
 
-// ---- the 15 source hunters (SCA is intentionally NOT here — it is a standalone skill) ----
+// ---- the 16 source hunters (SCA is intentionally NOT here — it is a standalone skill) ----
 const ALL_HUNTERS = [
-  'businesslogic', 'crypto', 'fileupload', 'graphql', 'hardcodedsecrets', 'idor', 'jwt',
+  'businesslogic', 'cicd', 'crypto', 'fileupload', 'graphql', 'hardcodedsecrets', 'idor', 'jwt',
   'missingauth', 'pathtraversal', 'rce', 'sqli', 'ssrf', 'ssti', 'xss', 'xxe',
 ]
 for (const retired of ['detectors', 'loops', 'validateBatch']) {
@@ -96,7 +96,7 @@ for (const retired of ['detectors', 'loops', 'validateBatch']) {
 
 // ---- cost controls: the lever is AGENT COUNT (tokens). Hunter selection is done by the
 // launcher (AskUserQuestion) and passed in; the workflow only validates and runs it.
-// hunters is REQUIRED: absent/empty is a hard fail — we refuse to silently run all 15, which
+// hunters is REQUIRED: absent/empty is a hard fail — we refuse to silently run all 16, which
 // would mask a launcher that dropped the selection. Pass the literal 'all' to run the full sweep. ----
 if (opts.hunters == null || (Array.isArray(opts.hunters) && opts.hunters.length === 0)) {
   throw new Error("secaudit: 'hunters' is required — pass a class array or 'all'")

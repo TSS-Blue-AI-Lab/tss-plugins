@@ -35,6 +35,19 @@ assert.ok(Array.isArray(out.exclusionPolicy) && out.exclusionPolicy.includes('.s
 const corpusWarnings = w => w.filter(x => !x.startsWith('reports will be written to'))
 assert.deepStrictEqual(corpusWarnings(out.warnings), [])
 
+// Pipeline files run commands: they are listed, counted, and can be audited on their own.
+{
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'secaudit-pipelines-')))
+  mkdirSync(join(dir, '.github', 'workflows'), { recursive: true })
+  for (const name of ['.github/workflows/ci.yml', '.github/dependabot.yml', '.gitlab-ci.yml', 'docker-compose.yml', 'azure-pipelines-release.yaml']) {
+    writeFileSync(join(dir, name), 'a: 1\n', 'utf8')
+  }
+  const inspect = (...args) => JSON.parse(execFileSync('node', [cli, 'inspect', '--target', dir, ...args]).toString('utf8'))
+  assert.deepStrictEqual(inspect().manifests, ['.github/workflows/ci.yml', '.gitlab-ci.yml', 'azure-pipelines-release.yaml'])
+  assert.strictEqual(inspect().coverage.sourceFiles, 3)
+  assert.strictEqual(inspect('--scope', '.github').coverage.sourceFiles, 1)
+}
+
 // How the target was arrived at, so the SKILL can tell "the user named this path" apart from
 // "the runtime guessed it" and only gate the guess behind a confirmation.
 assert.strictEqual(out.targetSource, 'explicit')

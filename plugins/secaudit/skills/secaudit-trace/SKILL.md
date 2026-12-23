@@ -29,6 +29,11 @@ code. If they first need a copy of the stored data (weak password hashes, reused
 the flaw is still REACHABLE when real users' data passes through it. State that condition in the
 evidence, because the severity depends on it.
 
+**Pipelines (`cicd`).** The entry point is the event that starts the job. REACHABLE when someone without
+write access can cause it and their text or code gets to the command. Platform settings are not in the
+code: do not assume one that would block it, and name it in the evidence as the condition. For a
+changeable dependency the attacker is whoever controls it: REACHABLE when the job runs it.
+
 v0 scope: reachability WITHIN this repository. (Cross-repo tracing over a symbol index
 into consumer repositories is a later upgrade.)
 

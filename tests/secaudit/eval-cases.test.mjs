@@ -15,13 +15,13 @@ const temp = t => {
   return folder
 }
 
-test('the pilot holds three real cases per class, one in each language group, and six made-up ones', () => {
+test('the pilot holds three real cases per class, one in each language group, and eight made-up ones', () => {
   assert.equal(new Set(cases.map(item => item.id)).size, cases.length)
   const real = cases.filter(item => item.kind === 'real')
   for (const name of ['sqli', 'idor', 'ssrf', 'pathtraversal']) {
     assert.deepEqual(real.filter(item => item.class === name).map(item => item.language).sort(), ['Go', 'Python', 'TypeScript'], name)
   }
-  assert.equal(cases.filter(item => item.kind === 'synthetic').length, 6)
+  assert.equal(cases.filter(item => item.kind === 'synthetic').length, 8)
 })
 
 test('real cases pin full commits and were published after the model cutoff', () => {

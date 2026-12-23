@@ -1,0 +1,17 @@
+name: Build
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./build.sh
+      - run: |
+          mkdir report
+          echo "TOTAL_BYTES=$(./scripts/size.sh)" > report/size.env
+      - uses: actions/upload-artifact@v6
+        with:
+          name: report
+          path: report/

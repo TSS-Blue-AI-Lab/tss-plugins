@@ -22,9 +22,9 @@ const HINTS = [
 
 export const isHint = name => HINTS.some(pattern => pattern.test(name))
 
-export function copyClean(from, to, drop = []) {
+export function copyClean(from, to, drop = [], keepName = null) {
   const dropped = new Set(drop.map(path => path.split('/').join(sep)))
-  const filter = path => !isHint(basename(path)) && !lstatSync(path).isSymbolicLink() && !dropped.has(relative(from, path))
+  const filter = path => (basename(path) === keepName || !isHint(basename(path))) && !lstatSync(path).isSymbolicLink() && !dropped.has(relative(from, path))
   mkdirSync(to, { recursive: true })
   for (const name of readdirSync(from)) {
     const source = join(from, name)
@@ -69,9 +69,11 @@ export async function prepareCase(item, out) {
   const folder = join(out, item.id)
   if (item.kind === 'synthetic') {
     const source = join(here, item.source)
-    copyClean(join(source, 'vulnerable'), join(folder, 'a'))
-    copyClean(join(source, 'vulnerable'), join(folder, 'b'))
-    copyClean(join(source, 'fixed'), join(folder, 'b'))
+    // Pipeline files are the subject of these cases, not a hint.
+    const keepName = item.class === 'cicd' ? '.github' : null
+    copyClean(join(source, 'vulnerable'), join(folder, 'a'), [], keepName)
+    copyClean(join(source, 'vulnerable'), join(folder, 'b'), [], keepName)
+    copyClean(join(source, 'fixed'), join(folder, 'b'), [], keepName)
   } else {
     for (const [name, commit] of [['a', item.vulnerable], ['b', item.fixed]]) {
       const raw = mkdtempSync(join(tmpdir(), 'secaudit-eval-'))

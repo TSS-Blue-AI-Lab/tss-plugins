@@ -1,0 +1,19 @@
+name: Preview comment
+on:
+  pull_request_target:
+    types: [opened, reopened]
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tell the author where the preview will be
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          name=$(printf '%s' "$BRANCH" | tr -c 'a-zA-Z0-9' '-' | cut -c1-40)
+          gh pr comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "Preview: https://$name.preview.example.com"

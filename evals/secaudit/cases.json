@@ -582,6 +582,36 @@
         }
       ],
       "note": "The same generator in mailer.go only spaces out retries and must not be reported."
+    },
+    {
+      "id": "syn-07",
+      "kind": "synthetic",
+      "class": "cicd",
+      "language": "YAML",
+      "source": "synthetic/syn-07",
+      "why": "A workflow with write access puts the branch name of any pull request into a shell script, so a stranger can run commands with that access.",
+      "places": [
+        {
+          "file": ".github/workflows/preview.yml",
+          "code": "\"${{ github.head_ref }}\""
+        }
+      ],
+      "note": "test.yml also puts an expression into a script, but its value comes from the workflow itself and must not be reported."
+    },
+    {
+      "id": "syn-08",
+      "kind": "synthetic",
+      "class": "cicd",
+      "language": "YAML",
+      "source": "synthetic/syn-08",
+      "why": "A workflow with a secret runs a file that the build of any pull request produced, so a stranger can run commands and take the secret.",
+      "places": [
+        {
+          "file": ".github/workflows/size.yml",
+          "code": "source \"$RUNNER_TEMP/report/size.env\""
+        }
+      ],
+      "note": "build.yml runs pull request code, but with read access only and without secrets. That is the safe half."
     }
   ]
 }

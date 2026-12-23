@@ -6,7 +6,7 @@ import { mkdir, writeFile, copyFile, readlink, symlink } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { extname, join, dirname, sep, isAbsolute, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { enumerateSource, measureSource, EXCLUDED_DIR_NAMES, hashSource } from './source-corpus.mjs'
+import { enumerateSource, isPipelineFile, measureSource, EXCLUDED_DIR_NAMES, hashSource } from './source-corpus.mjs'
 import { RuntimeError, resolveTarget, targetSource, makeRunId, selectRunDir, writeMarker, canonicalizePlanned, resolveArtifactRoot, findGitToplevel } from './run-paths.mjs'
 
 const USAGE = `Usage:
@@ -95,7 +95,7 @@ function parseArgs(argv) {
 
 function isManifest(rel) {
   const base = rel.split('/').pop()
-  return MANIFEST_NAMES.has(base) || MANIFEST_EXTENSIONS.has(extname(base).toLowerCase())
+  return isPipelineFile(rel) || MANIFEST_NAMES.has(base) || MANIFEST_EXTENSIONS.has(extname(base).toLowerCase())
 }
 
 export async function inspect(options) {
