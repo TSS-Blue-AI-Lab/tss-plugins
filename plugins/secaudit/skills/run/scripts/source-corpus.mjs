@@ -146,7 +146,8 @@ export async function enumerateSource(root, { extraExcluded = [], scope = [] } =
         const ambiguous = AMBIGUOUS_DIR_NAMES.has(entry.name)
         if ((ambiguous || knownOnly) && scopeTouchesDir(rel, normalizedScope)) {
           if (known === undefined) known = await gitPaths(root)
-          if (known === null || known.files.has(gitName)) undecidedDirs.push(rel)
+          // A directory listed as a file is a nested repository: Git here knows nothing inside it.
+          if (known === null || [gitName, ...ancestors(gitName)].some(p => known.files.has(p))) undecidedDirs.push(rel)
         }
         if (EXCLUDED_DIR_NAMES.has(entry.name) && !(ambiguous && known?.dirs.has(gitName))) {
           excludedDirsHit.add(entry.name)

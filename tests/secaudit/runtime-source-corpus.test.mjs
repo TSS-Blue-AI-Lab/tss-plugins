@@ -233,19 +233,21 @@ console.log('PASS runtime-source-corpus')
   // Git lists a nested repository or submodule as one entry, without its files. Say it was skipped.
   put('bin/nested/lib.js')
   put('build2/build/lib.js')
-  for (const dir of ['bin/nested', 'build2/build']) {
+  put('sub/bin/lib.js') // the nested repository is `sub`; its bin folder is just as unknown
+  for (const dir of ['bin/nested', 'build2/build', 'sub']) {
     const nested = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid',
       '-c', 'commit.gpgsign=false', ...args], { cwd: join(root, dir), stdio: 'pipe' })
     nested('init', '-q'); nested('add', '.'); nested('commit', '-qm', 'x')
   }
-  assert.deepEqual((await enumerateSource(root)).undecidedDirs, ['bin/nested', 'build2/build'])
-  git('-c', 'advice.addEmbeddedRepo=false', 'add', 'bin/nested', 'build2/build')
+  assert.deepEqual((await enumerateSource(root)).undecidedDirs, ['bin/nested', 'build2/build', 'sub/bin'])
+  git('-c', 'advice.addEmbeddedRepo=false', 'add', 'bin/nested', 'build2/build', 'sub')
   const nestedRepos = await enumerateSource(root)
-  assert.deepEqual(nestedRepos.undecidedDirs, ['bin/nested', 'build2/build'])
+  assert.deepEqual(nestedRepos.undecidedDirs, ['bin/nested', 'build2/build', 'sub/bin'])
   assert.ok(!nestedRepos.files.some(f => f.endsWith('lib.js')))
-  git('rm', '-qrf', '--cached', 'bin/nested', 'build2/build')
+  git('rm', '-qrf', '--cached', 'bin/nested', 'build2/build', 'sub')
   rmSync(join(root, 'bin', 'nested'), { recursive: true, force: true })
   rmSync(join(root, 'build2'), { recursive: true, force: true })
+  rmSync(join(root, 'sub'), { recursive: true, force: true })
 
   // Scope reaches into them, and a target below the repository root works too.
   assert.deepEqual((await enumerateSource(root, { scope: ['bin'] })).files, ['bin/cli.js'])
