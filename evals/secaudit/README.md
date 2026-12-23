@@ -39,4 +39,8 @@ and stops at 50% of the week. Finished runs are skipped the next time. Each case
 one plain agent, for the same two classes and the same scope.
 
 A report about something outside `places` and `also` is not automatically wrong. A person has to check it.
+The auditors read third-party code on your own machine, not in a container. They load no settings, have no web
+tools and do not see the variables of your shell, and the plain agent can only read files. secaudit still has a shell,
+because it needs one for its scripts. Use a container or a separate user account for code you do not trust.
+
 Only made-up cases are stored here. Real projects are downloaded and keep their own licences.
