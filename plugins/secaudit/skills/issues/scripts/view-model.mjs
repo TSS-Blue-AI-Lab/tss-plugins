@@ -3,8 +3,8 @@
 // every view is a deterministic function of the store, which is what makes the UI testable
 // without a browser.
 
-// Mirrors issue-store.mjs' transition table, which in turn follows the mockup's detail actions
-//: the primary action per state, plus False positive
+// Mirrors issue-store.mjs' transition table, which in turn follows the mockup's detail
+// actions: the primary action per state, plus False positive
 // everywhere except the archive itself. Deriving the buttons from the same rules the store
 // enforces is what stops the UI from offering a move that will be rejected on click.
 const ALLOWED = {
