@@ -32,7 +32,17 @@ function sameOrigin(headers, origin) {
   return Boolean(host) && origin.endsWith('//' + host)
 }
 
+// Loopback binding does not stop a web page from reading the board: with DNS rebinding the page's
+// own name resolves to 127.0.0.1. The browser still sends that name as Host, so only loopback
+// names are served. The port is not checked, because an SSH tunnel changes it.
+function loopbackHost(headers) {
+  return /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i.test(headers.host ?? headers.Host ?? '')
+}
+
 export async function handleRequest({ method, url, headers = {}, body, projectRoot, origin, now }) {
+  if (!loopbackHost(headers)) {
+    return fail(403, 'E_HOST', 'refusing a request addressed to a non-loopback host')
+  }
   const path = url.split('?')[0]
   const transition = /^\/api\/issues\/([A-Za-z0-9_]+)\/transition$/.exec(path)
   const detail = /^\/api\/issues\/([A-Za-z0-9_]+)$/.exec(path)
