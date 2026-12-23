@@ -102,7 +102,7 @@ export async function inspect(options) {
   const target = await resolveTarget(options.target, process.cwd())
   const { artifactRoot, artifactRootSource } = await resolveArtifactRoot(target, process.cwd())
   const { files, internalSymlinks, externalSymlinks, excludedDirsHit, excludedRunDirs, scope,
-    scopeMisses } = await enumerateSource(target, { scope: options.scope ?? [] })
+    scopeMisses, undecidedDirs } = await enumerateSource(target, { scope: options.scope ?? [] })
   const coverage = await measureSource(target, files)
   const extensions = {}
   for (const rel of files) {
@@ -123,6 +123,11 @@ export async function inspect(options) {
           + 'standing in — this is what keeps a staged-copy audit out of the copy'
         : 'the target sits inside that repository')
       + '); pass --output to place them somewhere else')
+  }
+  if (undecidedDirs.length > 0) {
+    warnings.push('NOT AUDITED: ' + undecidedDirs.join(', ') + ' — these names usually hold build '
+      + 'output, and there is no Git record here to show otherwise. If they hold source, audit a '
+      + 'Git checkout where those files are tracked')
   }
   if (scopeMisses.length > 0) {
     warnings.push('scope entries matched nothing under the target: ' + scopeMisses.join(', ')

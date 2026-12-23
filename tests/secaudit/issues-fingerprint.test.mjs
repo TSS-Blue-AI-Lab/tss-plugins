@@ -76,4 +76,16 @@ assert.equal(computeAnchor({
   line: 3, path: 'src/Orders.cs',
 }).anchorName, 'Get')
 
+// The same line in two functions is two defects. Without a grammar for the file type both
+// anchored to the file and collapsed into one issue.
+for (const [ext, decl] of [
+  ['.tsx', n => `export function ${n}(p) {`], ['.jsx', n => `const ${n} = (p) => {`],
+  ['.mjs', n => `async function ${n}(p) {`], ['.php', n => `    public static function ${n}($p) {`],
+  ['.rb', n => `  def self.${n}(p)`], ['.rs', n => `    pub async fn ${n}(p: &str) {`],
+]) {
+  const sourceText = [decl('first'), '  sink(p)', '', decl('second'), '  sink(p)'].join('\n')
+  const at = line => computeAnchor({ sourceText, line, path: 'src/x' + ext })
+  assert.deepEqual([at(2).anchorName, at(5).anchorName], ['first', 'second'], ext)
+}
+
 console.log('issues-fingerprint: ok')

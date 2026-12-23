@@ -1,6 +1,7 @@
 // One shared exclusion policy drives enumeration, measurement, and hashing, so
 // dependency/build churn can never move the corpus hash (spec review decision 4).
 import { readdir, readFile, realpath, readlink } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { join, relative, extname, sep } from 'node:path'
 
@@ -9,9 +10,37 @@ export const EXCLUDED_DIR_NAMES = new Set([
   'vendor', '.venv', 'venv', 'target', '__pycache__',
 ])
 
+// Build output in one project, real source in another (`bin/cli.js`, `build/webpack.js`). Inside
+// these, exactly the files Git tracks are audited: output is normally untracked, so building
+// during a run still cannot move the corpus hash.
+const AMBIGUOUS_DIR_NAMES = new Set(['bin', 'obj', 'build', 'target'])
+
 export const SOURCE_EXTENSIONS = new Set([
-  '.cs', '.ts', '.js', '.java', '.kt', '.py', '.go', '.html', '.cshtml',
+  '.cs', '.vb', '.fs', '.java', '.kt', '.kts', '.scala', '.groovy', '.go', '.rs', '.swift', '.dart',
+  '.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts', '.vue', '.svelte',
+  '.py', '.rb', '.php', '.pl', '.lua', '.ex', '.exs', '.sh', '.bash', '.ps1', '.sql',
+  '.c', '.h', '.cc', '.cpp', '.cxx', '.hpp', '.m', '.mm',
+  '.html', '.htm', '.cshtml', '.vbhtml', '.razor', '.aspx', '.ascx', '.jsp', '.erb', '.ejs',
+  '.hbs', '.twig', '.graphql', '.gql',
 ])
+
+const ancestors = rel => rel.split('/').slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join('/'))
+
+// Tracked files under root plus their directories, or null when Git cannot say: no Git, no
+// repository, or a repository that tracks nothing here (a staged copy in an ignored folder).
+// NFC on both sides, because macOS can hand back a decomposed form of the same name.
+async function trackedPaths(root) {
+  const env = Object.fromEntries(Object.entries(process.env)
+    .filter(([key]) => !['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE'].includes(key)))
+  const stdout = await new Promise(resolve => {
+    // The audited repository is untrusted, and core.fsmonitor in its config names a command to run.
+    execFile('git', ['-c', 'core.fsmonitor=false', 'ls-files', '-z'],
+      { cwd: root, env, maxBuffer: 1024 ** 3, windowsHide: true },
+      (err, out) => resolve(err ? '' : out))
+  })
+  const files = stdout.split('\0').filter(Boolean).map(f => f.normalize('NFC'))
+  return files.length > 0 ? new Set([...files, ...files.flatMap(ancestors)]) : null
+}
 
 // Mirrors run-paths.mjs' readMarker envelope check (marker + formatVersion),
 // inlined so this stays a leaf module with no dependency on run-paths.mjs.
@@ -83,12 +112,14 @@ export async function enumerateSource(root, { extraExcluded = [], scope = [] } =
   const internalSymlinks = []
   const externalSymlinks = []
   const excludedDirsHit = new Set()
+  const undecidedDirs = []
+  let tracked // looked up once, and only when an ambiguous directory exists
   // `excludedRunDirs` is an ANOMALY list, not routine housekeeping: `extraExcluded` prefixes are
   // pruned below before recursion, so a declared run directory never reaches isRunMarkerDir.
   // Every entry here is therefore an UNDECLARED marker directory whose subtree has been dropped
   // from enumeration, measurement, hashing, and the work tree. Callers must fail loud on it.
   const excludedRunDirs = []
-  async function recurse(dirAbs, isRoot) {
+  async function recurse(dirAbs, isRoot, trackedOnly = false) {
     const entries = await readdir(dirAbs, { withFileTypes: true })
     if (!isRoot && await isRunMarkerDir(dirAbs, entries)) {
       excludedRunDirs.push(toPosix(relative(root, dirAbs)))
@@ -98,6 +129,7 @@ export async function enumerateSource(root, { extraExcluded = [], scope = [] } =
     for (const entry of entries) {
       const abs = join(dirAbs, entry.name)
       const rel = toPosix(relative(root, abs))
+      if (trackedOnly && !tracked.has(rel.normalize('NFC'))) continue
       if (entry.isSymbolicLink()) {
         if (!inScope(rel, normalizedScope)) continue
         const dest = await realpath(abs).catch(() => null)
@@ -106,14 +138,19 @@ export async function enumerateSource(root, { extraExcluded = [], scope = [] } =
         continue
       }
       if (entry.isDirectory()) {
-        if (EXCLUDED_DIR_NAMES.has(entry.name)) {
+        const ambiguous = AMBIGUOUS_DIR_NAMES.has(entry.name)
+        if (ambiguous && !trackedOnly && scopeTouchesDir(rel, normalizedScope)) {
+          if (tracked === undefined) tracked = await trackedPaths(root)
+          if (tracked === null) undecidedDirs.push(rel)
+        }
+        if (EXCLUDED_DIR_NAMES.has(entry.name) && !(ambiguous && tracked?.has(rel.normalize('NFC')))) {
           excludedDirsHit.add(entry.name)
           continue
         }
         if (prefixes.some(p => (abs + sep).startsWith(p))) continue
         if (!scopeTouchesDir(rel, normalizedScope)) continue
         if (inScope(rel, normalizedScope)) seenScope.add(matchedScopeEntry(rel, normalizedScope))
-        await recurse(abs, false)
+        await recurse(abs, false, trackedOnly || ambiguous)
       } else if (entry.isFile()) {
         if (!inScope(rel, normalizedScope)) continue
         seenScope.add(matchedScopeEntry(rel, normalizedScope))
@@ -128,6 +165,7 @@ export async function enumerateSource(root, { extraExcluded = [], scope = [] } =
     externalSymlinks: [...externalSymlinks].sort(),
     excludedDirsHit: [...excludedDirsHit].sort(),
     excludedRunDirs: [...excludedRunDirs].sort(),
+    undecidedDirs: [...undecidedDirs].sort(),
     scope: normalizedScope,
     scopeMisses: normalizedScope.filter(s => !seenScope.has(s)),
   }
