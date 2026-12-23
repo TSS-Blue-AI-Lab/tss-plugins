@@ -1,5 +1,5 @@
 // Builds a mock .secaudit store through the plugin's own ingest + transition code, in a new temp folder.
-// node seed.mjs [empty]  prints the project path, for server.mjs --project <path>. Made-up data only.
+// node seed.mjs [empty|long]  prints the project path, for server.mjs --project <path>. Made-up data only.
 import { mkdir, writeFile, mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -47,6 +47,20 @@ run(R[1]); tr('logic','done','2026-12-11T09:30:00Z'); tr('path','confirm','2026-
 run(R[2]); tr('xss','false-positive','2026-12-21T14:03:00Z')
 // auth reopened by run 2 (still seen) then fixed again
 tr('auth','done','2026-12-12T11:00:00Z')
+}
+// Texts as long as real audits write them, plus many refuted findings. The markup must show as text.
+if(process.argv[2]==='long'){
+const words=(text,n)=>text.repeat(Math.ceil(n/text.length)).slice(0,n)
+const longPath=words('src/a-folder-name-that-never-ends/',176)+'x.ts'
+const LONG=[
+{...D('long1','sqli',longPath,1204,words('The report export joins a filter from the address into the query text ',203),'Critical',words('The filter arrives from the address and is joined into the query. <img src=x onerror=alert(1)> stays text. ',4000),'REACHABLE',null,words('Any signed-in user can read all reports. ',600),words('Pass the filter as a bound value. ',400)),attackPath:Array.from({length:12},(_,i)=>st('step '+(i+1)+' hands `filters.value` on without checking it',i?longPath+':'+i*100:null)),condition:words('the export feature is switched on for the tenant, ',300),alsoAt:[longPath+':7','src/b.ts:9']},
+{...D('long2','newclass','src/c.ts',3,words('Averyveryverylongnamewithoutspaces',120),'Low','`'+longPath+'` is one long word','NEEDS-PROOF','One plain sentence.','x','y','z'),traceReason:'It depends on the proxy.'},
+...Array.from({length:133},(_,i)=>D('ref'+i,['xss','ssrf','crypto'][i%3],'src/generated/file-'+i+'.ts',i+1,'Refuted candidate number '+(i+1),null,i%4?'The value is a constant.':words('The value comes from a fixed list that the user cannot change. ',700))),
+]
+F.push(...LONG)
+const long=['20261223T080000Z-10ab','2026-12-23T08:00:00Z',LONG.map(f=>f.k)]
+FACTS[long[0]]={minutes:72,hunters:ALL_HUNTERS}
+R.push(long); run(long)
 }
 await mkdir(join(root,'.secaudit'),{recursive:true})
 await writeFile(join(root,'.secaudit/issues.json'),JSON.stringify(s,null,2))

@@ -41,17 +41,17 @@ Sen, see [NOTICE](NOTICE)). secaudit is not affiliated with or endorsed by Cloud
 
 | Final message | On the board | Meaning | What to do |
 |---|---|---|---|
-| Confirmed | Confirmed by audit | A real flaw that an attacker can reach | Review it, then fix it |
-| Needs a test | Runtime proof required | A real flaw, but reading code cannot show whether an attacker can reach it | Run the test described in the issue |
-| Unsure | Unsure, or "Defect determination required" | The audit could not decide whether it is a flaw. It has no severity | Read the code and decide |
-| Refuted | Refuted | Not a flaw, or no attacker can reach it | Nothing |
-| Dismissed earlier | False positive | Someone already marked it a false positive | Nothing |
+| Confirmed | Reachable | A real flaw that an attacker can reach | Review it, then fix it |
+| Needs a test | Needs runtime proof | A real flaw, but reading code cannot show whether an attacker can reach it | Run the test under "Prove it first" |
+| Unsure | Unsure, or "Audit could not decide" | The audit could not decide whether it is a flaw. It has no severity | Read the code and decide |
+| Refuted | Refuted by the audit, or "Not reachable" | Not a flaw, or no attacker can reach it | Nothing |
+| Dismissed earlier | Marked as false positive | Someone already marked it a false positive | Nothing |
 
 "Needs a test" and "Unsure" are together called *manual review* in the run's files.
 
 ### Where an issue is on the board
 
-The audit's opinion and your decision are separate. "Confirmed by audit" is the audit's opinion;
+The audit's opinion and your decision are separate. "Reachable" is the audit's opinion;
 "Human confirmed" means a person agreed.
 
 | Place | Meaning | How it gets there |
@@ -67,6 +67,15 @@ done for you, because audits differ in what they cover.
 
 **"Identity needs a merge decision"** means a finding may be the same as an issue already there,
 but the audit could not be sure. There is no merge button: compare the issues and review as usual.
+
+### What an issue tells you
+
+- **How it is reached**: the steps from where an attacker comes in to the flaw. A last line
+  "Only works if" names a condition that must hold.
+- **Other places**: the same flaw elsewhere in the code. One fix may not cover them all.
+- **How to fix it** and **Why the audit flagged it**.
+- **Prove it first**: what the code alone cannot show, and a test for a test environment.
+- **Seen in**: how many of the audits on the board reported it.
 
 Severity runs from Critical to Low, by what a successful attack gives and who can do it. The scale is in
 [secaudit-generate-artifacts](skills/secaudit-generate-artifacts/SKILL.md#severity).
@@ -211,6 +220,16 @@ node "<plugin>/skills/issues/scripts/server.mjs" --project "<project>"
 The server binds to `127.0.0.1` only, serves one project, and stops with Ctrl-C. The page needs no
 network. Decisions are saved in `<project-root>/.secaudit/issues.json`.
 [Understanding the results](#understanding-the-results) explains each place and label.
+
+| Page | What it shows |
+|---|---|
+| Issues | The board. Drag a card, or open it to decide |
+| Audit runs | Date, duration, issues by severity and hunters of each audit. Open one for its scope and everything it reported |
+| False positives | What you dismissed and what the audit refuted, with the audit's reason. Search it, or filter by who closed it |
+| Hunters | What each hunter looks for, how it works, what it leaves out, and its issues on the board |
+
+The first time the board opens after an upgrade, it reads duration, hunters and scope from the
+runs still on disk. What an older audit did not save shows as "Not recorded".
 
 Findings are matched across runs by a code anchor rather than by title or line number, so the
 same defect stays one card as the file changes around it. Nothing done on the board changes a historical run's report.
