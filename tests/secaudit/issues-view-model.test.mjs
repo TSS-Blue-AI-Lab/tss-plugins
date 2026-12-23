@@ -106,10 +106,23 @@ console.log('issues-view-model: ok')
 
 // A person's own decisions lead the false positives, or many refuted findings bury them. Newest first in each group.
 {
-  const closed = (id, suppressedBy) => ({
-    ...store.issues[0], id, humanState: 'suppressed', suppressedBy,
+  const closed = (id, suppressedBy, lastHumanUtc = null) => ({
+    ...store.issues[0], id, humanState: 'suppressed', suppressedBy, lastHumanUtc,
   })
-  const mixed = { ...store, issues: [closed('a1', 'audit'), closed('h1', 'human'), closed('a2', 'audit'), closed('h2', 'human')] }
-  assert.deepEqual(archiveView(mixed).cards.map(c => c.id), ['h2', 'h1', 'a2', 'a1'])
+  const mixed = { ...store, issues: [closed('a1', 'audit'), closed('h1', 'human', '2026-01-03T00:00:00Z'), closed('a2', 'audit'), closed('h2', 'human', '2026-01-02T00:00:00Z')] }
+  assert.deepEqual(archiveView(mixed).cards.map(c => c.id), ['h1', 'h2', 'a2', 'a1'])
 }
 console.log('issues-view-model false positive order: ok')
+
+// Two audits that disagree: the page gets the latest record and the last one that reported a flaw.
+{
+  const at = (runId, over) => ({ runId, createdUtc: '2026-01-0' + runId.slice(1) + 'T00:00:00Z', status: 'ok', observations: [observation({ runId, ...over })] })
+  const refutedNow = { severity: null, challengeVerdict: 'NOT-A-DEFECT', bucket: 'refuted' }
+  const reported = ingestRun(emptyStore(), at('r1', {})).store
+  const both = ingestRun(reported, at('r2', refutedNow)).store
+  const { issue } = detailView(both, both.issues[0].id)
+  assert.equal(issue.latestObservation.challengeVerdict, 'NOT-A-DEFECT')
+  assert.equal(issue.earlierReport.runId, 'r1')
+  assert.equal(detailView(reported, issue.id).issue.earlierReport, null, 'nothing disagrees with a single report')
+}
+console.log('issues-view-model disagreeing audits: ok')

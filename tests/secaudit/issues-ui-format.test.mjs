@@ -34,6 +34,9 @@ assert.deepEqual(pathSteps({ attackPath: steps, condition: 'signed in' }), { ste
 // Audits from before the attack path had its own field: split at the arrows, else one paragraph.
 assert.deepEqual(pathSteps({ traceEvidence: 'GET /x\n  → db.raw a.js:5' }).steps,
   [{ step: 'GET /x', at: null }, { step: 'db.raw a.js:5', at: null }])
+assert.equal(pathSteps({ traceEvidence: 'It calls $this->db->query($sql).' }).steps, null, 'code is not cut into steps')
+assert.deepEqual(pathSteps({ traceEvidence: 'Only if: x — why', traceReason: 'why', condition: 'x' }),
+  { steps: null, condition: 'x', text: null })
 assert.deepEqual(pathSteps({ traceEvidence: 'One plain sentence.' }), { steps: null, condition: null, text: 'One plain sentence.' })
 assert.deepEqual(pathSteps({}), { steps: null, condition: null, text: null })
 

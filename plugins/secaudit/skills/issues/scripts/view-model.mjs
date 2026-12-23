@@ -3,6 +3,8 @@
 // every view is a deterministic function of the store, which is what makes the UI testable
 // without a browser.
 
+import { recordOf } from './issue-store.mjs'
+
 // Mirrors issue-store.mjs' transition table, which in turn follows the mockup's detail
 // actions: the primary action per state, plus False positive
 // everywhere except the archive itself. Deriving the buttons from the same rules the store
@@ -33,7 +35,15 @@ export function bySeverity(a, b) {
 
 function latestObservationRecord(issue) {
   const last = issue.observations[issue.observations.length - 1]
-  return { ...last, ...(issue.evidence?.[last.observationId] ?? {}) }
+  return { ...last, ...recordOf(issue, last) }
+}
+
+// The last audit that reported a real defect, when the latest one refuted it or could not decide.
+// The issue stays open then, so the reviewer needs both.
+const isReport = o => o.challengeVerdict === 'DEFECT' && o.traceVerdict !== 'UNREACHABLE'
+function earlierReport(issue) {
+  if (isReport(latestObservationRecord(issue))) return null
+  return issue.observations.map(o => recordOf(issue, o)).findLast(o => o && isReport(o)) ?? null
 }
 
 // Unrated because Challenge could not decide — not refuted. Read from the latest evidence, which
@@ -83,13 +93,15 @@ function closingReason(issue) {
   return reason ?? null
 }
 
-// A person's own decisions come first, or many refuted findings bury them. Newest first in each group.
+// A person's own decisions come first, or many refuted findings bury them. The latest decision
+// leads; what the audit closed has no decision, so there the latest finding leads.
 export function archiveView(store) {
   const closed = store.issues.filter(i => i.humanState === 'suppressed').reverse()
   const byAudit = issue => Number(issue.suppressedBy === 'audit')
+  const decided = issue => Date.parse(issue.lastHumanUtc) || 0
   return {
     revision: store.revision,
-    cards: closed.sort((a, b) => byAudit(a) - byAudit(b))
+    cards: closed.sort((a, b) => byAudit(a) - byAudit(b) || decided(b) - decided(a))
       .map(issue => ({ ...toCard(issue), reason: closingReason(issue) })),
   }
 }
@@ -107,7 +119,7 @@ export function detailView(store, issueId) {
   const latest = latestObservationRecord(issue)
   return {
     revision: store.revision,
-    issue: { ...issue, unsure: isUnsure(issue), latestObservation: latest },
+    issue: { ...issue, unsure: isUnsure(issue), latestObservation: latest, earlierReport: earlierReport(issue) },
     // Same source as the card's buttons, so the detail can never offer a rejected move either.
     allowedActions: ALLOWED[issue.humanState] ?? [],
     facts: seenFacts(store, issue),

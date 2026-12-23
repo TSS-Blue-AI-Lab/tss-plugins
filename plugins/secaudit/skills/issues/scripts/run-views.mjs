@@ -1,6 +1,7 @@
 // plugins/secaudit/skills/issues/scripts/run-views.mjs
 // What the pages about audits and hunters show. Pure projections of the store, like view-model.mjs.
 import { classifyFinding } from '../../secaudit-generate-artifacts/scripts/report-contract.mjs'
+import { recordOf } from './issue-store.mjs'
 import { toCard, bySeverity } from './view-model.mjs'
 
 const LEVELS = ['Critical', 'High', 'Medium', 'Low', 'Unsure']
@@ -23,13 +24,15 @@ function isRefuted(record) {
 function runCards(store, runId) {
   return store.issues.flatMap(issue => issue.observations
     .filter(o => o.runId === runId)
-    .map(({ observationId }) => {
-      const record = issue.evidence?.[observationId] ?? issue
+    .map(observation => {
+      const record = recordOf(issue, observation)
+      // The rating of another audit would be wrong here, so a lost record shows none.
+      if (!record) return { ...toCard(issue), severity: null, unsure: false, refuted: false, recorded: false, humanState: issue.humanState }
       const refuted = isRefuted(record)
       const severity = refuted ? null : record.severity ?? null
       return {
         ...toCard(issue),
-        title: record.title, path: record.path, line: record.line, severity, refuted,
+        title: record.title, path: record.path, line: record.line, severity, refuted, recorded: true,
         unsure: severity == null && record.challengeVerdict === 'UNSURE',
         humanState: issue.humanState,
       }
@@ -53,6 +56,7 @@ function runFacts(store, run) {
       durationMs: durationOf(run),
       severities: countLevels(cards),
       refuted: cards.filter(card => card.refuted).length,
+      unrecorded: cards.filter(card => !card.recorded).length,
       hunters: huntersOf(run),
     },
   }

@@ -18,6 +18,12 @@ const refuted = finding({ challengeVerdict: 'NOT-A-DEFECT', challengeReason: 'a 
 const unreachable = finding({ ...base, traceVerdict: 'UNREACHABLE', traceReason: 'only a constant arrives' }, { humanState: 'suppressed', suppressedBy: 'audit' })
 const oldReachable = finding({ traceVerdict: 'REACHABLE', traceEvidence: 'One sentence.', challengeReason: 'no allowlist' })
 
+// Two audits disagree: an earlier one reported it, the latest one did not. The issue stays open.
+const overruled = finding(refuted.latestObservation, { earlierReport: reachable.latestObservation })
+const nowUnsure = finding(unsure.latestObservation, { unsure: false, earlierReport: reachable.latestObservation })
+const noPath = finding({ ...base, traceVerdict: 'NEEDS-PROOF', attackPath: null, condition: 'the proxy is off',
+  traceReason: 'Unknown whether the proxy filters it.', traceEvidence: 'Only if: the proxy is off — Unknown whether the proxy filters it.' })
+
 const titles = issue => findingSections(issue).map(s => s.title)
 const section = (issue, key) => findingSections(issue).find(s => s.key === key)
 
@@ -32,9 +38,20 @@ assert.deepEqual(titles(refuted), ['Why the audit ruled it out'])
 assert.equal(section(unreachable, 'why').text, 'only a constant arrives')
 assert.equal(section(reachable, 'why').text, 'no allowlist\n\nnothing checks the id')
 // An old finding shows its trace text once, not twice.
-assert.equal(findingSections(oldReachable).filter(s => s.text === 'One sentence.').length, 1)
+assert.equal(findingSections(oldReachable).filter(s => (s.text ?? s.path.text) === 'One sentence.').length, 1)
 assert.deepEqual(findingSections(finding({})), [], 'an empty field gives no section')
 
+assert.deepEqual(titles(overruled), ['Why the audit ruled it out', ...titles(reachable)])
+assert.deepEqual(titles(nowUnsure), ['What is still open', ...titles(reachable)])
+assert.deepEqual(section(overruled, 'path').path.steps, base.attackPath)
+// The reason is never shown as the way in, and the condition stays without steps.
+assert.deepEqual(section(noPath, 'path').path, { steps: null, condition: 'the proxy is off', text: null })
+assert.equal(section(noPath, 'proof').text, 'Unknown whether the proxy filters it.')
+
+assert.equal(findingLead(overruled), 'The latest audit ruled this out, but an earlier one reported it. It still needs your answer.\n\nThe earlier audit said: reads all data')
+assert.equal(findingLead(nowUnsure), 'The latest audit could not decide whether this is a real defect, but an earlier one reported it. It still needs your answer.\n\nThe earlier audit said: reads all data')
+assert.equal(findingLead({ ...refuted, humanState: 'inbox', suppressedBy: null }), 'The audit ruled this out. It still needs your answer.')
+assert.equal(findingLead({ ...refuted, humanState: 'confirmed', suppressedBy: null }), 'The audit ruled this out.')
 assert.equal(findingLead(reachable), 'reads all data')
 assert.equal(findingLead(finding({})), null)
 assert.equal(findingLead(unsure), 'The audit could not decide whether this is a real defect. It needs your answer.')

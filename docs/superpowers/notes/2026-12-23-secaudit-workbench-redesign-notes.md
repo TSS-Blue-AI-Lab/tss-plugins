@@ -27,3 +27,15 @@ and CSS file. Between those commits the other screens were empty instead of hold
 
 `findingSections`, `findingLead`, `decisionPanel`, `filterClosed` and `groupHunters` were written with their tests
 before the agents started, so they only had to build pages. `evidenceLabel` and `matchesSearch` were added.
+
+### D5 — False positives start with the reviewer's own decisions
+
+The plan did not set an order. The canvas draws reviewer decisions first, and one project can hold over a hundred findings that the audit refuted. The list starts with the latest reviewer decision; what the audit closed follows.
+
+### D6 — Each audit keeps its own record of a finding
+
+The plan read an audit's result from the stored evidence. Two audits that report the same title on the same line give the finding the same id, so the later record replaced the earlier one and an audit's page showed another audit's rating. `issue-store.mjs` now moves the earlier record to a key with its run. The latest one stays under the plain id, so older versions can still read the store. A record that was already lost comes back while its run is on disk; otherwise the page says "Not recorded".
+
+### D7 — The page says when two audits disagree
+
+The design describes a refuted finding as closed. An issue that an earlier audit reported stays open when a later one refutes it or cannot decide. The page now gives the latest verdict first, then the earlier report, and never says "It needs no review" for an open issue.

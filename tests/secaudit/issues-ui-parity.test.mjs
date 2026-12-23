@@ -87,7 +87,7 @@ console.log('issues-ui-parity scroll scope: ok')
 // Audit runs say what is missing instead of guessing it.
 const runs = readFileSync(join(ui, 'runs.js'), 'utf8')
 for (const text of ['Every audit of this project, newest first.', 'No report found, so nothing was imported.',
-  'Not imported yet. Open the board again to import it.', 'No audits in this project yet.', 'Whole project']) {
+  'Not imported yet. Open the board again. If this stays, its report cannot be read.', 'No audits in this project yet.', 'Whole project']) {
   assert.ok(runs.includes(text), 'the audit run pages do not say: ' + text)
 }
 console.log('issues-ui-parity audit runs: ok')

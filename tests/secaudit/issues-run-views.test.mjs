@@ -113,3 +113,28 @@ store = applyTransition(store,
 }
 
 console.log('issues-run-views: ok')
+
+// The same title on the same line gets the same finding id in two audits. Each audit keeps its own record.
+{
+  const finding = { observationId: 'sqli@a.js:1#x', class: 'sqli', path: 'a.js', line: 1, title: 'T', fingerprint: 'anchor1:same', challengeVerdict: 'DEFECT', traceVerdict: 'REACHABLE' }
+  const audit = (runId, over) => ({ status: 'ok', runId, createdUtc: '2026-01-01T00:00:00Z', observations: [{ ...finding, runId, ...over }] })
+  const first = audit('r1', { severity: 'Critical', bucket: 'confirmed' })
+  const second = audit('r2', { severity: 'Low', bucket: 'confirmed' })
+  const both = ingestRun(ingestRun(emptyStore(), first).store, second).store
+  const levels = (store, runId) => runDetailView(store, runId).severities
+  assert.deepEqual(levels(both, 'r1'), [{ level: 'Critical', count: 1 }])
+  assert.deepEqual(levels(both, 'r2'), [{ level: 'Low', count: 1 }])
+
+  // A store of an older version kept only the later record, under the finding id alone.
+  const [issue] = both.issues
+  const old = { ...both, issues: [{ ...issue, evidence: { [finding.observationId]: second.observations[0] } }] }
+  assert.deepEqual(levels(old, 'r2'), [{ level: 'Low', count: 1 }])
+  assert.deepEqual(levels(old, 'r1'), [], "another audit's rating is never shown")
+  assert.equal(runDetailView(old, 'r1').cards[0].recorded, false)
+  // A run that is still on disk brings its record back; a sync without news changes nothing.
+  const healed = ingestRun(old, first).store
+  assert.deepEqual(levels(healed, 'r1'), [{ level: 'Critical', count: 1 }])
+  assert.equal(healed.issues[0].severity, 'Low', 'the issue keeps its latest rating')
+  assert.equal(ingestRun(healed, first).store, healed)
+}
+console.log('issues-run-views own record per audit: ok')

@@ -1,7 +1,7 @@
 // One finding: what it is, how it is reached, and the decision about it.
 import { el, button, severityTag, richText, pathText, topBar } from './dom.js'
 import {
-  findingSections, findingLead, decisionPanel, evidenceLabel, pathSteps, queuePosition,
+  findingSections, findingLead, decisionPanel, evidenceLabel, queuePosition,
   weaknessName, formatDate, formatTime, NOT_RECORDED,
 } from './format.js'
 
@@ -49,21 +49,20 @@ function stepItem({ step, at }) {
 }
 
 // Steps as a chain, or the text of an older audit. The condition closes both.
-function pathBody(observation, text) {
-  const { steps, condition } = pathSteps(observation)
+function pathBody({ steps, condition, text }) {
   const limit = condition ? richText('p', 'condition prose', 'Only works if ' + condition) : null
-  if (!steps) return [richText('p', 'prose', text), limit]
+  if (!steps) return [text ? richText('p', 'prose', text) : null, limit]
   return [el('div', 'path-box', el('ol', 'steps', ...steps.map(stepItem)), limit)]
 }
 
-function sectionBody(issue, { key, text }) {
-  if (key === 'path') return pathBody(issue.latestObservation, text)
+function sectionBody({ key, text, path }) {
+  if (key === 'path') return pathBody(path)
   if (key === 'places') return [el('ul', 'places', ...text.split('\n').map(place => el('li', '', place)))]
   return [richText('p', 'prose', text)]
 }
 
-const section = (issue, entry) => el('section', 'finding-section',
-  el('h2', '', entry.title), ...sectionBody(issue, entry).filter(Boolean))
+const section = entry => el('section', 'finding-section',
+  el('h2', '', entry.title), ...sectionBody(entry).filter(Boolean))
 
 function history(events) {
   const when = utc => (utc ? `${formatDate(utc)}, ${formatTime(utc)}` : NOT_RECORDED)
@@ -78,8 +77,9 @@ function decision(app, issue, allowedActions) {
   panel.setAttribute('aria-label', 'Your decision')
   panel.append(...actions.map(({ action, label, kind }) => button('decision-' + kind, () => {
     // A second click would send the old revision and read as someone else's change.
-    for (const other of panel.querySelectorAll('button')) other.disabled = true
-    void app.transition(issue.id, action)
+    const lock = locked => { for (const other of panel.querySelectorAll('button')) other.disabled = locked }
+    lock(true)
+    void app.transition(issue.id, action).then(() => lock(false))
   }, label)))
   if (note) panel.append(el('p', '', note))
   return panel
@@ -103,7 +103,7 @@ export async function renderFinding(app, view) {
     topBar(app, queueNav(app, view)),
     el('div', 'finding-grid',
       el('article', '', header(app, issue),
-        ...findingSections(issue).map(entry => section(issue, entry)),
+        ...findingSections(issue).map(section),
         history(issue.events)),
       el('aside', '', decision(app, issue, allowedActions), factList(issue, facts))))
 }

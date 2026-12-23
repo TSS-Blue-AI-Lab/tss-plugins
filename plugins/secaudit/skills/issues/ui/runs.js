@@ -7,7 +7,11 @@ import {
 
 const notRecorded = () => el('span', 'muted', NOT_RECORDED)
 const titleOf = (run, format) => (run.createdUtc ? 'Audit of ' + format(run.createdUtc) : 'Audit ' + run.runId)
-const refutedText = count => `${count} refuted by the audit`
+// What the severity chips leave out.
+const restTexts = ({ refuted, unrecorded }) => [
+  refuted > 0 ? `${refuted} refuted by the audit` : null,
+  unrecorded > 0 ? `${unrecorded} without a recorded result` : null,
+].filter(Boolean)
 
 function dateCell(app, run) {
   const text = el('div', 'cell-title',
@@ -17,16 +21,18 @@ function dateCell(app, run) {
   return button('run-open', () => app.navigate(view), text)
 }
 
-function issuesCell({ status, hasReport, severities, refuted }) {
+function issuesCell(run) {
+  const { status, hasReport, severities } = run
   if (status !== 'imported') {
     return el('span', '', hasReport
-      ? 'Not imported yet. Open the board again to import it.'
+      ? 'Not imported yet. Open the board again. If this stays, its report cannot be read.'
       : 'No report found, so nothing was imported.')
   }
-  if (severities.length === 0 && refuted === 0) return el('span', '', 'No issues')
+  const rest = restTexts(run)
+  if (severities.length === 0 && rest.length === 0) return el('span', '', 'No issues')
   return el('div', '',
     severities.length > 0 ? severityChips(severities) : null,
-    refuted > 0 ? el('div', 'run-refuted', refutedText(refuted)) : null)
+    ...rest.map(text => el('div', 'run-refuted', text)))
 }
 
 // With two names or fewer there is nothing to open.
@@ -71,7 +77,7 @@ function scopeText(scope) {
 }
 
 function factList(run, hunters) {
-  const none = run.refuted > 0 ? refutedText(run.refuted) : 'No issues'
+  const none = restTexts(run).join(', ') || 'No issues'
   return el('dl', 'run-facts',
     fact('Started', formatTime(run.createdUtc)),
     fact('Duration', formatDuration(run.durationMs)),
@@ -84,7 +90,7 @@ function findingRow(app, card) {
   const open = () => app.navigate({ name: 'detail', issueId: card.id })
   return [
     button('run-open', open, issueCell(card)),
-    severityTag(card),
+    card.recorded ? severityTag(card) : notRecorded(),
     weaknessName(app.state.hunters, card.class),
     statusLabel(card),
   ]

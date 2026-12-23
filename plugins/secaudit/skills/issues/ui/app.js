@@ -123,7 +123,9 @@ async function transition(issueId, action) {
   } catch (err) {
     // Not saved: show what the server holds, and say why.
     const board = err.board ?? await api('/api/board').catch(() => null)
-    if (board) takeBoard(board)
+    // No server, no newer state: the page stays, so nothing the reviewer was reading is lost.
+    if (!board) return toast('That change was not saved: the board cannot reach its server.')
+    takeBoard(board)
     text = err.code === 'E_CONFLICT'
       ? 'Someone else changed this issue. The page now shows the current state.'
       : 'That change was not saved: ' + err.message
