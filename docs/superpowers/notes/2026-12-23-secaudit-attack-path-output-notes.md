@@ -30,4 +30,4 @@ The combined audit from PR 13, one run per copy, six hunters (aifeatures, crosss
 - Fixed copy: none of the 8 planted flaws was reported. Two other findings were confirmed, so the target of none was missed: the payout page can be shown in a frame on another website, and the portal sign-in has no limit on attempts. Both describe the code correctly. Both are in the flawed copy too, where the audit did not report them.
 - The rules of the two hunters mention neither subject. The hunter and Challenge instructions did not change with the attack path work.
 - One run per copy on small, made-up code. It does not measure how much results differ between runs.
-
+- Decided by the user: findings like the two in the fixed copy stay. They are real, and the conditions they need are stated.
