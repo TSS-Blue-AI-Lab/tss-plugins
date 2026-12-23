@@ -44,7 +44,9 @@ const assemble = runDir => assembleReport({ runDir, hunters })
   assert.deepEqual(first.findings.map(key).sort(), base.findings.map(key).sort())
   for (const finding of first.findings) {
     const { anchor, suppressed, suppressedIssueId, ...expected } = base.findings.find(f => f.id === finding.id)
-    assert.deepEqual(finding, expected)
+    assert.deepEqual(finding, {
+      ...expected, attackPath: null, condition: null, traceReason: expected.traceEvidence, alsoAt: [], alsoFoundAs: [],
+    })
   }
   assert.deepEqual(first.metadata, { project: 'shop', generatedDate: base.metadata.generatedDate, hunters })
   assert.deepEqual(first.coverage, base.coverage)
@@ -90,10 +92,46 @@ for (const [verdicts, expected] of [
   edit(join(sast, 'deduped.md'), t => t.replace('**Variants:** none', '**Variants:** src/a.js:1, src/b.js:2, idor@src/a.js:1')
     .replace(/(\*\*Challenge:\*\*.*\n)/, '$1**Merge note:** second form.\n'))
   assert.deepEqual((await assemble(runDir)).problems, [])
-  const reason = report().findings.find(f => f.path === defects[0].path).challengeReason
+  const found = report().findings.find(f => f.path === defects[0].path)
+  const reason = found.challengeReason
   assert.ok(reason.startsWith(defects[0].challengeReason), reason)
   assert.match(reason, /Merge note.*second form/)
-  assert.match(reason, /Also at: src\/a\.js:1, src\/b\.js:2\n\nAlso found as: idor at src\/a\.js:1$/m)
+  assert.ok(!/Also (at|found as)/.test(reason))
+  assert.deepEqual(found.alsoAt, ['src/a.js:1', 'src/b.js:2'])
+  assert.deepEqual(found.alsoFoundAs, [{ class: 'idor', at: 'src/a.js:1' }])
+}
+
+// A hunter this version does not know is still a place worth showing.
+{
+  const { runDir, sast, report } = makeRun()
+  edit(join(sast, 'deduped.md'), t => t.replace('**Variants:** none', '**Variants:** retired@src/a.js:1'))
+  assert.deepEqual((await assemble(runDir)).problems, [])
+  const found = report().findings.find(f => f.path === defects[0].path)
+  assert.deepEqual([found.alsoAt, found.alsoFoundAs], [['retired@src/a.js:1'], []])
+}
+
+// The path reaches the report in parts, and deduped.md as one line. A wrong place is only a warning.
+{
+  const path = [{ step: 'GET /orders' }, { step: 'db.raw', at: 'src/a.js:1' }]
+  const withSource = verdicts => {
+    const made = makeRun({ verdicts })
+    mkdirSync(join(made.runDir, 'work', 'src'), { recursive: true })
+    writeFileSync(join(made.runDir, 'work', 'src', 'a.js'), 'x\n')
+    return made
+  }
+  const right = withSource(change(reachable, { path, condition: 'signed in' }))
+  const result = await assemble(right.runDir)
+  assert.deepEqual(result.problems, [])
+  assert.ok(!result.warnings.some(w => w.startsWith('T' + (reachable + 1) + ' ')), result.warnings.join())
+  const found = right.report().findings.find(f => f.condition)
+  assert.deepEqual(found.attackPath, [{ step: 'GET /orders', at: null }, { step: 'db.raw', at: 'src/a.js:1' }])
+  assert.equal(found.traceReason, defects[reachable].traceEvidence)
+  assert.ok(readFileSync(join(right.sast, 'deduped.md'), 'utf8').includes(`**Trace:** REACHABLE — ${found.traceEvidence}\n`))
+
+  const wrong = withSource(change(reachable, { path: [{ step: 'x', at: 'src/a.js:99' }] }))
+  const { problems, warnings } = await assemble(wrong.runDir)
+  assert.deepEqual(problems, [])
+  assert.ok(warnings.some(w => w.startsWith('T' + (reachable + 1) + ' ') && w.includes('src/a.js:99')), warnings.join())
 }
 
 // Evidence is one line: a line break must not start a new record or a second verdict.
@@ -122,7 +160,9 @@ for (const [verdicts, expected] of [
 // CLI: exit 1 with the problems, so the agent can correct its answers.
 {
   const run = dir => spawnSync('node', [script, '--run-dir', dir, '--hunters', hunters.join(',')], { encoding: 'utf8' })
-  assert.equal(run(makeRun().runDir).status, 0)
+  const passed = run(makeRun().runDir)
+  assert.equal(passed.status, 0)
+  assert.ok(JSON.parse(passed.stdout).warnings.length > 0, 'warnings are printed but never fail the run')
   const failed = run(makeRun({ verdicts: [] }).runDir)
   assert.equal(failed.status, 1)
   assert.match(JSON.parse(failed.stdout).problems.join(), /T1/)

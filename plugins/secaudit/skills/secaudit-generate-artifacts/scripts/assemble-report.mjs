@@ -2,8 +2,9 @@
 // Builds report-data.json from the audit evidence, so no agent has to copy findings by hand.
 //   node assemble-report.mjs --run-dir <dir> --hunters <classes that ran>
 // Reads work/sast/verdicts.json, one answer per DEFECT in deduped.md, ids in file order (T1, T2, …):
-//   [{ id, verdict, evidence, severity, impact, remediation, dynamicTest }]
-// Prints {problems}. Until problems is empty nothing is usable: correct verdicts.json and run again.
+//   [{ id, path: [{ step, at }], condition, verdict, evidence, dynamicTest, severity, impact, remediation }]
+// Prints {problems, warnings}. Until problems is empty nothing is usable: correct verdicts.json and run
+// again. Warnings name path details that were left out; the report is complete without them.
 import { readFile, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -12,7 +13,8 @@ import { readMarker } from '../../run/scripts/run-paths.mjs'
 import {
   TRACE_LINE, numberedDefects, parseStageFile, readResults, reconcileFindings,
 } from './reconcile-findings.mjs'
-import { findingId, validateReportData } from './report-contract.mjs'
+import { ALL_HUNTERS, findingId, validateReportData } from './report-contract.mjs'
+import { readTraceDetails } from './attack-path.mjs'
 
 const NEEDED = {
   REACHABLE: ['evidence', 'severity', 'impact', 'remediation'],
@@ -40,13 +42,13 @@ function withTraceLines(lines, answered) {
   const owner = index => answered.find(({ record }) => index >= record.start && index <= record.end)
   return lines.flatMap((line, index) => {
     const own = owner(index)
-    if (own && index === own.record.start) return [line, `**Trace:** ${own.verdict} — ${own.evidence}`]
+    if (own && index === own.record.start) return [line, `**Trace:** ${own.verdict} — ${own.traceEvidence}`]
     return own && isTrace(line) ? [] : [line]
   }).join('\n')
 }
 
 // Dedupe may add a note or list other places of the same flaw. The reader needs both.
-function dedupedReason(body) {
+function dedupedParts(body) {
   const [before, after = ''] = body.replace(TRACE_LINE, '\0').replace(/^\0.*\n?/gm, '').split('**Variants:**')
   const end = after.search(/\n\s*\*\*|\*\*Challenge:/)
   const variants = (end < 0 ? after : after.slice(0, end)).split(/[,\n]/)
@@ -54,24 +56,27 @@ function dedupedReason(body) {
   const reason = (before + (end < 0 ? '' : after.slice(end)))
     .replace(/\*\*Class:\*\*[\s`]*[a-z]+`?/, '').replace('**Challenge:**', '').trim()
   // "idor@src/a.js:5" is the same flaw as another hunter saw it; the rest are more places of this class.
-  const others = variants.filter(item => /^`?[a-z]+@/.test(item))
-  const places = variants.filter(item => !others.includes(item))
-  return [
+  const parsed = variants.map(item => {
+    const [, cls, at] = item.match(/^`?([a-z]+)@(.+?)`?$/) ?? []
+    return ALL_HUNTERS.includes(cls) ? { class: cls, at } : item
+  })
+  return {
     reason,
-    ...(reason && places.length ? ['Also at: ' + places.join(', ')] : []),
-    ...(reason && others.length ? ['Also found as: ' + others.map(item => item.replace('@', ' at ')).join(', ')] : []),
-  ].join('\n\n')
+    alsoAt: parsed.filter(item => typeof item === 'string'),
+    alsoFoundAs: parsed.filter(item => typeof item !== 'string'),
+  }
 }
 // Up to the blank line or the next label: the Hunter's own text follows it.
 const rejectedReason = body =>
   (body.match(/\*\*Challenge:\*\*\s*([\s\S]*?)(?=\n\s*\n|\n\s*\*\*[A-Z][^*\n]*:\*\*|\n#|$)/)?.[1] ?? '').trim()
 
-function toFinding(record, challengeReason, answer) {
+function toFinding(record, { reason, alsoAt = [], alsoFoundAs = [] }, answer) {
   const judged = answer && answer.verdict !== 'UNREACHABLE'
   return {
     title: record.title, class: record.class, path: record.path, line: record.line,
-    challengeVerdict: record.verdict, challengeReason,
-    traceVerdict: answer?.verdict ?? null, traceEvidence: answer?.evidence ?? null,
+    challengeVerdict: record.verdict, challengeReason: reason, alsoAt, alsoFoundAs,
+    traceVerdict: answer?.verdict ?? null, traceEvidence: answer?.traceEvidence ?? null,
+    attackPath: answer?.attackPath ?? null, condition: answer?.condition ?? null, traceReason: answer?.traceReason ?? null,
     severity: judged ? answer.severity : null,
     impact: judged ? answer.impact.trim() : null,
     remediation: judged ? answer.remediation.trim() : null,
@@ -94,7 +99,7 @@ export async function assembleReport({ runDir, hunters }) {
   const marker = await readMarker(runDir)
   if (!marker) throw new Error('assemble-report: not a secaudit run directory: ' + runDir)
   // Publishing adds links that need the source copy, which is gone afterwards. Keep what is there.
-  if (marker.publishedUtc) return { problems: [] }
+  if (marker.publishedUtc) return { problems: [], warnings: [] }
 
   const work = join(runDir, 'work')
   const sast = join(work, 'sast')
@@ -107,19 +112,19 @@ export async function assembleReport({ runDir, hunters }) {
   try {
     answers = JSON.parse(await readFile(join(sast, 'verdicts.json'), 'utf8'))
   } catch (err) {
-    return { problems: ['verdicts.json: ' + err.message] }
+    return { problems: ['verdicts.json: ' + err.message], warnings: [] }
   }
   problems.push(...checkAnswers(answers, defects))
-  if (problems.length) return { problems }
+  if (problems.length) return { problems, warnings: [] }
 
-  const answered = defects.map(({ id, record }) => {
+  const answered = await Promise.all(defects.map(async ({ id, record }) => {
     const answer = answers.find(a => a.id === id)
-    // One line: a line break could start a new record in deduped.md.
-    return { ...answer, record, evidence: answer.evidence.replace(/\s+/g, ' ').trim() }
-  })
+    return { ...answer, record, ...await readTraceDetails(answer, work) }
+  }))
+  const warnings = answered.flatMap(a => a.warnings.map(text => `${a.id} (${a.record.path}:${a.record.line}) ${text}`))
   const findings = [
-    ...records.map(r => toFinding(r, dedupedReason(r.body), answered.find(a => a.record === r))),
-    ...results.filter(r => r.verdict === 'NOT-A-DEFECT').map(r => toFinding(r, rejectedReason(r.body))),
+    ...records.map(r => toFinding(r, dedupedParts(r.body), answered.find(a => a.record === r))),
+    ...results.filter(r => r.verdict === 'NOT-A-DEFECT').map(r => toFinding(r, { reason: rejectedReason(r.body) })),
   ]
   const report = {
     schemaVersion: 1,
@@ -132,11 +137,11 @@ export async function assembleReport({ runDir, hunters }) {
   try {
     validateReportData(report)
   } catch (err) {
-    return { problems: [err.message] }
+    return { problems: [err.message], warnings }
   }
   await writeFile(join(sast, 'deduped.md'), withTraceLines(lines, answered))
   await writeFile(join(sast, 'report-data.json'), JSON.stringify(report, null, 2) + '\n')
-  return { problems: (await reconcileFindings({ runDir, stage: 'report', hunters })).problems }
+  return { problems: (await reconcileFindings({ runDir, stage: 'report', hunters })).problems, warnings }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
