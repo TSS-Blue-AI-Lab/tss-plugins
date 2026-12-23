@@ -74,8 +74,9 @@ svg { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round
   animation-timeline: scroll(self), scroll(self);
   animation-range: 0px 40px, calc(100% - 40px) 100%;
 }
-/* The headings of a table stay clear, so its rows fade just below them. */
-.table.scrolls { mask-image: linear-gradient(#000 calc(100% - var(--fade-bottom)), transparent); }
+/* A table keeps its border and headings clear: its rows fade inside it. */
+.table.scrolls { mask-image: none; }
+.table.scrolls::after { content: ''; position: sticky; bottom: 0; display: block; height: var(--fade-bottom); margin-top: calc(-1 * var(--fade-bottom)); background: linear-gradient(transparent, var(--deep)); pointer-events: none; }
 .table thead th::after { content: ''; position: absolute; inset: 100% 0 auto; height: var(--fade-top); background: linear-gradient(var(--deep), transparent); pointer-events: none; }
 .page { display: flex; flex-direction: column; gap: 28px; padding: 40px 40px 48px; }
 /* The panel beside the text stays in view when the window is high enough to show all of it. */
