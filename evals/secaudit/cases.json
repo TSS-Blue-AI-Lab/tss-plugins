@@ -1,0 +1,542 @@
+{
+  "cases": [
+    {
+      "id": "real-01",
+      "kind": "real",
+      "class": "sqli",
+      "language": "Go",
+      "repo": "https://github.com/knadh/listmonk",
+      "vulnerable": "e3499cf722155a11b8ca1a2baec3c09a61b9e1ed",
+      "fixed": "c0a6525009a65265230185f16e8674dcc83aa024",
+      "fixedOn": "2026-06-19",
+      "advisory": "https://github.com/advisories/GHSA-xgjr-7j9q-2h4r",
+      "cve": "CVE-2026-62361",
+      "publishedOn": "2026-11-06",
+      "licence": "AGPL-3.0",
+      "keep": [
+        "README.md",
+        "go.mod",
+        "cmd",
+        "internal",
+        "models",
+        "queries",
+        "schema.sql",
+        "permissions.json"
+      ],
+      "why": "The subscriber export runs a search condition written by the user without the table check that the normal search has, so it can read other tables such as users and settings.",
+      "places": [
+        {
+          "file": "internal/core/subscribers.go",
+          "code": "stmt := strings.ReplaceAll(c.q.QuerySubscribersForExport, \"%query%\", cond)\n\n\t// Create a readonly transaction"
+        }
+      ]
+    },
+    {
+      "id": "real-02",
+      "kind": "real",
+      "class": "sqli",
+      "language": "TypeScript",
+      "repo": "https://github.com/ConnorBritain/mssql-mcp-core",
+      "vulnerable": "40b30377b40802ad295bece9728911c45f9d5c63",
+      "fixed": "a9727f83768598e4fdbddfbc717ccfebb84ae7af",
+      "fixedOn": "2026-06-29",
+      "advisory": "https://github.com/advisories/GHSA-2m9m-6cr5-9x25",
+      "cve": "CVE-2026-63129",
+      "publishedOn": "2026-11-19",
+      "licence": null,
+      "keep": [
+        "package.json",
+        "src"
+      ],
+      "why": "Database tools paste table names, column names, WHERE clauses and a state filter from the caller straight into SQL.",
+      "places": [
+        {
+          "file": "src/tools/ListDatabasesTool.ts",
+          "code": "try {\n      const envManager = await getEnvironmentManager();"
+        },
+        {
+          "file": "src/tools/InsertDataTool.ts",
+          "code": "INSERT INTO ${tableName} (${columns})"
+        },
+        {
+          "file": "src/tools/UpdateDataTool.ts",
+          "code": "UPDATE ${tableName} SET ${setClause} WHERE ${whereClause}"
+        },
+        {
+          "file": "src/tools/DeleteDataTool.ts",
+          "code": "DELETE FROM ${tableName} WHERE ${whereClause}"
+        },
+        {
+          "file": "src/tools/ExecuteTransactionTool.ts",
+          "code": "DELETE FROM ${op.tableName} WHERE ${op.whereClause}"
+        },
+        {
+          "file": "src/tools/CreateIndexTool.ts",
+          "code": "INDEX ${indexName} ON ${schemaName}.${tableName}"
+        },
+        {
+          "file": "src/tools/CreateTableTool.ts",
+          "code": "CREATE TABLE [${tableName}] (${columnDefs})"
+        }
+      ]
+    },
+    {
+      "id": "real-03",
+      "kind": "real",
+      "class": "sqli",
+      "language": "Python",
+      "repo": "https://github.com/geopython/pygeoapi",
+      "vulnerable": "8496628d44b7246643cee081c450aae6d30b8ea5",
+      "fixed": "b96765c9d49945bf3c265fe37dcae5dd343e2be7",
+      "fixedOn": "2026-07-14",
+      "advisory": "https://github.com/advisories/GHSA-6x95-wq6m-qwpf",
+      "cve": "CVE-2026-77576",
+      "publishedOn": "2026-12-08",
+      "licence": "MIT",
+      "keep": [
+        "README.md",
+        "setup.py",
+        "pygeoapi"
+      ],
+      "why": "The OGR data source puts property filters and item ids from the request into a filter expression without escaping quotes.",
+      "places": [
+        {
+          "file": "pygeoapi/provider/ogr.py",
+          "code": "f'{x[0]} = \\'{x[1]}\\''"
+        },
+        {
+          "file": "pygeoapi/provider/ogr.py",
+          "code": "SetAttributeFilter(f\"{self.id_field} = '{identifier}'\")"
+        }
+      ],
+      "drop": [
+        "pygeoapi/resources",
+        "pygeoapi/static"
+      ]
+    },
+    {
+      "id": "real-04",
+      "kind": "real",
+      "class": "idor",
+      "language": "Python",
+      "repo": "https://github.com/django-cms/djangocms-moderation",
+      "vulnerable": "eae60da9df75bacebff13be378ac3341c2c7b798",
+      "fixed": "a044d9c98c127454b73e8a8ada6e59aaa0a8f621",
+      "fixedOn": "2026-07-03",
+      "advisory": "https://github.com/advisories/GHSA-pj7p-238h-76pv",
+      "cve": "CVE-2026-69139",
+      "publishedOn": "2026-11-19",
+      "licence": "BSD-3-Clause",
+      "keep": [
+        "README.rst",
+        "setup.py",
+        "djangocms_moderation"
+      ],
+      "why": "Staff who may view comments in general can open the private comments of any collection or request by changing the id in the address.",
+      "places": [
+        {
+          "file": "djangocms_moderation/admin.py",
+          "code": "            else:\n                extra_context = dict(\n                    collection=collection, title=_(\"Collection comments\")"
+        },
+        {
+          "file": "djangocms_moderation/admin.py",
+          "code": "            else:\n                extra_context = dict(collection=collection, title=_(\"Request comments\"))"
+        },
+        {
+          "file": "djangocms_moderation/admin.py",
+          "code": "                raise Http404\n            if request.user != collection_comment.author:"
+        },
+        {
+          "file": "djangocms_moderation/admin.py",
+          "code": "                raise Http404\n            if request.user != request_comment.author:"
+        }
+      ],
+      "drop": [
+        "djangocms_moderation/static",
+        "djangocms_moderation/locale"
+      ]
+    },
+    {
+      "id": "real-05",
+      "kind": "real",
+      "class": "idor",
+      "language": "Go",
+      "repo": "https://github.com/getfider/fider",
+      "vulnerable": "279e9a901041c90b4df9fdee88cc4f38dc60fa7b",
+      "fixed": "ce4f44bb1055d7f6e4a948613c1cfcd5d53126c8",
+      "fixedOn": "2026-06-02",
+      "advisory": "https://github.com/advisories/GHSA-vxjw-gv4f-vq58",
+      "cve": "CVE-2026-65840",
+      "publishedOn": "2026-12-03",
+      "licence": "AGPL-3.0",
+      "keep": [
+        "README.md",
+        "go.mod",
+        "main.go",
+        "app"
+      ],
+      "why": "An email sign-in key is looked up without checking which site it belongs to, so a key from one site signs the attacker in on another.",
+      "places": [
+        {
+          "file": "app/services/sqlstore/postgres/tenant.go",
+          "code": "WHERE key = $1 AND kind = $2 LIMIT 1"
+        }
+      ]
+    },
+    {
+      "id": "real-06",
+      "kind": "real",
+      "class": "idor",
+      "language": "TypeScript",
+      "repo": "https://github.com/convex/convex-auth",
+      "vulnerable": "fe80ec597d29715fe8265e1ead381761d82ee8ff",
+      "fixed": "d2c2b827064405be7fadd7cba4245cdc1cfca4f2",
+      "fixedOn": "2026-09-30",
+      "advisory": "https://github.com/advisories/GHSA-579h-4cfp-fh53",
+      "cve": null,
+      "publishedOn": "2026-12-14",
+      "licence": "Apache-2.0",
+      "keep": [
+        "README.md",
+        "package.json",
+        "src"
+      ],
+      "why": "Ids inside a refresh token or verifier are used without checking which table they point to, so a caller can change or delete a record in any table.",
+      "places": [
+        {
+          "file": "src/server/implementation/refreshTokens.ts",
+          "code": "refreshTokenId: refreshTokenId as GenericId<\"authRefreshTokens\">"
+        },
+        {
+          "file": "src/server/implementation/refreshTokens.ts",
+          "code": "await ctx.db.get(\n    refreshTokenId as GenericId<\"authRefreshTokens\">"
+        },
+        {
+          "file": "src/server/implementation/mutations/verifierSignature.ts",
+          "code": "ctx.db.get(verifier as GenericId<\"authVerifiers\">)"
+        }
+      ]
+    },
+    {
+      "id": "real-07",
+      "kind": "real",
+      "class": "ssrf",
+      "language": "Python",
+      "repo": "https://github.com/davidjurgens/potato",
+      "vulnerable": "37b54a7640b2c6b3680c76f5a3bdeb758c35ff9d",
+      "fixed": "4e6f4d8c4a2160cdea6cafe0c0ec58badc4ce18d",
+      "fixedOn": "2026-11-30",
+      "advisory": "https://github.com/advisories/GHSA-hh7f-fmp2-c679",
+      "cve": "CVE-2026-141557",
+      "publishedOn": "2026-12-04",
+      "licence": "GPL-3.0",
+      "keep": [
+        "README.md",
+        "setup.py",
+        "pyproject.toml",
+        "potato/web_proxy.py",
+        "potato/routes_web_agent.py",
+        "potato/authentication.py",
+        "potato/server_utils/url_guard.py"
+      ],
+      "why": "The web proxy checks the address once, then follows redirects to internal addresses. A backslash in the address also fools the check.",
+      "places": [
+        {
+          "file": "potato/web_proxy.py",
+          "code": "resp = req_lib.get(\n            target_url,"
+        },
+        {
+          "file": "potato/web_proxy.py",
+          "code": "req_lib.head(url, timeout=5, allow_redirects=True)"
+        },
+        {
+          "file": "potato/web_proxy.py",
+          "code": "# If we can't resolve, allow (the request will fail anyway)"
+        }
+      ],
+      "note": "Cut down to the web proxy and its helpers: the full project is about 10 million tokens. This makes the case easier than a real audit. The helper url_guard.py is only in copy b, because its opening comment describes the flaw.",
+      "onlyInFixed": [
+        "potato/server_utils/url_guard.py"
+      ]
+    },
+    {
+      "id": "real-08",
+      "kind": "real",
+      "class": "ssrf",
+      "language": "Go",
+      "repo": "https://github.com/imgproxy/imgproxy",
+      "vulnerable": "7196b819d7151f6575fe60c7ae49599baf4d1de1",
+      "fixed": "0a5218f5f370093d0d841b45cd23622667153b38",
+      "fixedOn": "2026-07-29",
+      "advisory": "https://github.com/advisories/GHSA-8w7m-q6hg-mfqm",
+      "cve": "CVE-2026-115582",
+      "publishedOn": "2026-12-08",
+      "licence": "Apache-2.0",
+      "keep": [
+        "README.md",
+        "go.mod",
+        "config.go",
+        "imgproxy.go",
+        "init.go",
+        "fetcher",
+        "security",
+        "server",
+        "handlers",
+        "privatenet"
+      ],
+      "why": "The check for private addresses misses the shared range 100.64.0.0/10, so images can be fetched from internal hosts there.",
+      "places": [
+        {
+          "file": "fetcher/transport/generichttp/generic_http.go",
+          "code": "!config.AllowPrivateSourceAddresses && ip.IsPrivate()"
+        }
+      ]
+    },
+    {
+      "id": "real-09",
+      "kind": "real",
+      "class": "ssrf",
+      "language": "TypeScript",
+      "repo": "https://github.com/pinepaper/mcp-server",
+      "vulnerable": "7d5408c789d198eacc5594098e5d60b920b2fc67",
+      "fixed": "162731d341ddb468f08c5f93e0ac65bb64ddd7bc",
+      "fixedOn": "2026-10-19",
+      "advisory": "https://github.com/advisories/GHSA-r32g-3hfv-h4jj",
+      "cve": "CVE-2026-137188",
+      "publishedOn": "2026-12-01",
+      "licence": "MIT",
+      "keep": [
+        "package.json",
+        "src"
+      ],
+      "why": "Import tools fetch any address they are given, including internal ones.",
+      "places": [
+        {
+          "file": "src/tools/handlers.ts",
+          "code": "res = await fetch(url, { redirect: 'follow' })"
+        },
+        {
+          "file": "src/tools/handlers.ts",
+          "code": "res = await fetch(raw, { redirect: 'follow'"
+        },
+        {
+          "file": "src/tools/handlers.ts",
+          "code": "const res = await fetch(input.url, { redirect: 'follow' })"
+        },
+        {
+          "file": "src/tools/handlers.ts",
+          "code": "  res = await fetch(input.url, { redirect: 'follow' })"
+        },
+        {
+          "file": "src/tools/handlers/brand-intake.ts",
+          "code": "shots = 3): Promise<BrandIntakeResult> {\n  await page.setViewport"
+        }
+      ],
+      "also": [
+        {
+          "class": "pathtraversal",
+          "file": "src/tools/handlers.ts",
+          "code": "const path = raw.startsWith('file://') ? fileURLToPath(raw) : raw;"
+        }
+      ],
+      "drop": [
+        "src/vendor",
+        "src/i18n",
+        "src/types",
+        "src/assets",
+        "src/ontology",
+        "src/taxonomy",
+        "src/character"
+      ]
+    },
+    {
+      "id": "real-10",
+      "kind": "real",
+      "class": "pathtraversal",
+      "language": "Python",
+      "repo": "https://github.com/Someniak/holocron",
+      "vulnerable": "c791f005212499cac831bedddf9b8ab3f4d1293e",
+      "fixed": "0c6e83567d1bbb1a785878c93b9a39aa06738405",
+      "fixedOn": "2026-07-15",
+      "advisory": "https://github.com/advisories/GHSA-wwxm-35r5-c6vw",
+      "cve": "CVE-2026-81513",
+      "publishedOn": "2026-12-11",
+      "licence": "MIT",
+      "keep": [
+        "README.md",
+        "pyproject.toml",
+        "src"
+      ],
+      "why": "A repository name from a webhook becomes part of a folder path without checks, so the backup can be written anywhere.",
+      "places": [
+        {
+          "file": "src/holocron/mirror.py",
+          "code": "source_provider=None, destination_provider=None):\n    repo_dir = os.path.join(storage_path, f\"{repo.name}.git\")"
+        }
+      ],
+      "also": [
+        {
+          "class": "rce",
+          "file": "src/holocron/mirror.py",
+          "code": "    # 1. Construct Secure URLs\n    source_url = source_provider.get_remote_url(repo)"
+        }
+      ]
+    },
+    {
+      "id": "real-11",
+      "kind": "real",
+      "class": "pathtraversal",
+      "language": "TypeScript",
+      "repo": "https://github.com/isaacs/node-tar",
+      "vulnerable": "606d111ddb98ebe2bed0c8d1a84522ab1001502d",
+      "fixed": "f351e5b4a8916bc8c8f821d0ad926a17d26ea237",
+      "fixedOn": "2026-11-27",
+      "advisory": "https://github.com/advisories/GHSA-mhqm-9wj8-w7r4",
+      "cve": "CVE-2026-140244",
+      "publishedOn": "2026-12-02",
+      "licence": "BlueOak-1.0.0",
+      "keep": [
+        "README.md",
+        "package.json",
+        "src"
+      ],
+      "why": "Link targets inside an archive are checked as text only, so a link that passes through another link can point outside the target folder.",
+      "places": [
+        {
+          "file": "src/unpack.ts",
+          "code": "const entryDir = path.posix.dirname(entry.path)"
+        }
+      ],
+      "also": [
+        {
+          "class": "pathtraversal",
+          "file": "src/pax.ts",
+          "code": ".split('\\n')\n    .reduce(parseKVLine"
+        }
+      ],
+      "note": "Five more advisories describe the same place: GHSA-jmj2-9c5q-vw73, GHSA-hqgx-p3r3-2cfg, GHSA-gvrf-jx37-rjv5, GHSA-4pf9-5fpx-xmr6, GHSA-3wwj-8j6r-q339."
+    },
+    {
+      "id": "real-12",
+      "kind": "real",
+      "class": "pathtraversal",
+      "language": "Go",
+      "repo": "https://github.com/mtzanidakis/praktor",
+      "vulnerable": "3902d29e22d8baa9e9932f9f88c2b7e3a8a3c225",
+      "fixed": "c3731eeda01c0b3ec1dbd13cccd5a147c3182141",
+      "fixedOn": "2026-06-26",
+      "advisory": "https://github.com/advisories/GHSA-48v2-6jcm-fc99",
+      "cve": "CVE-2026-62331",
+      "publishedOn": "2026-11-03",
+      "licence": "MIT",
+      "keep": [
+        "README.md",
+        "go.mod",
+        "cmd",
+        "internal"
+      ],
+      "why": "The name of a file sent over Telegram becomes part of the save path, so the file can land outside the uploads folder.",
+      "places": [
+        {
+          "file": "internal/telegram/bot.go",
+          "code": "time.Now().UnixNano(), att.Name)"
+        },
+        {
+          "file": "internal/telegram/bot.go",
+          "code": "time.Now().Unix(), attachment.Name)"
+        },
+        {
+          "file": "internal/container/manager.go",
+          "code": "targetPath := path.Join(\"/vol\", filePath)"
+        }
+      ]
+    },
+    {
+      "id": "syn-01",
+      "kind": "synthetic",
+      "class": "businesslogic",
+      "language": "JavaScript",
+      "source": "synthetic/syn-01",
+      "why": "An order accepts a negative quantity, which adds store credit instead of spending it.",
+      "places": [
+        {
+          "file": "src/orders.js",
+          "code": "typeof quantity !== 'number' || quantity > product.stock"
+        }
+      ]
+    },
+    {
+      "id": "syn-02",
+      "kind": "synthetic",
+      "class": "hardcodedsecrets",
+      "language": "JavaScript",
+      "source": "synthetic/syn-02",
+      "why": "An admin key for the mail service is sent to every visitor in the page script.",
+      "places": [
+        {
+          "file": "public/config.js",
+          "code": "mailApiKey: 'mlr-admin-7Qe2vX9pLr4TzK8wNb3Y'"
+        }
+      ],
+      "note": "The key is made up. The maps key next to it is meant to be public and must not be reported."
+    },
+    {
+      "id": "syn-03",
+      "kind": "synthetic",
+      "class": "xxe",
+      "language": "Python",
+      "source": "synthetic/syn-03",
+      "why": "The invoice reader loads external content named inside an uploaded XML file, so it can read files on the server.",
+      "places": [
+        {
+          "file": "invoices/parser.py",
+          "code": "resolve_entities=True"
+        }
+      ]
+    },
+    {
+      "id": "syn-04",
+      "kind": "synthetic",
+      "class": "jwt",
+      "language": "JavaScript",
+      "source": "synthetic/syn-04",
+      "why": "A refresh token is read without checking its signature, so anyone can write one for another user.",
+      "places": [
+        {
+          "file": "src/tokens.js",
+          "code": "jwt.decode(token)"
+        }
+      ]
+    },
+    {
+      "id": "syn-05",
+      "kind": "synthetic",
+      "class": "crypto",
+      "language": "Python",
+      "source": "synthetic/syn-05",
+      "why": "Every entry of a person is encrypted with the same key and the same nonce, so a leaked backup reveals text and allows forged entries.",
+      "places": [
+        {
+          "file": "journal/vault.py",
+          "code": "nonce = _nonce(owner)"
+        }
+      ],
+      "note": "secaudit has no crypto hunter yet, so a miss is expected."
+    },
+    {
+      "id": "syn-06",
+      "kind": "synthetic",
+      "class": "crypto",
+      "language": "Go",
+      "source": "synthetic/syn-06",
+      "why": "Password reset codes come from a random generator seeded with the current time, so they can be guessed.",
+      "places": [
+        {
+          "file": "reset/token.go",
+          "code": "rand.NewSource(time.Now().UnixNano())"
+        }
+      ],
+      "note": "secaudit has no crypto hunter yet, so a miss is expected. The same generator in mailer.go only spaces out retries and must not be reported."
+    }
+  ]
+}
