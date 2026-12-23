@@ -134,6 +134,14 @@ async function transition(issueId, action) {
   toast(text)
 }
 
+// Esc goes back, the arrows go through the queue. A key only presses a button that is on the page.
+const KEYS = ['Escape', 'ArrowLeft', 'ArrowRight']
+document.addEventListener('keydown', event => {
+  if (!KEYS.includes(event.key) || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+  if (event.target.closest('input, select')) return
+  document.querySelector(`[aria-keyshortcuts="${event.key}"]:enabled`)?.click()
+})
+
 const app = { state, api, navigate, replaceView, back, backLabel, openPage, transition, toast }
 
 try {

@@ -1,5 +1,5 @@
 // One finding: what it is, how it is reached, and the decision about it.
-import { el, button, icon, severityTag, richText, pathText, topBar } from './dom.js'
+import { el, button, icon, withKey, severityTag, richText, pathText, topBar } from './dom.js'
 import {
   findingSections, findingLead, decisionPanel, evidenceLabel, queuePosition,
   weaknessName, formatDate, formatTime, NOT_RECORDED,
@@ -28,8 +28,8 @@ function queueNav(app, view) {
     node.disabled = !issueId
     return node
   }
-  return el('div', 'queue', move(at.previous, icon('previous'), 'Previous'),
-    el('span', '', `${at.index} of ${at.total} to review`), move(at.next, 'Next', icon('next')))
+  return el('div', 'queue', withKey(move(at.previous, icon('previous'), 'Previous'), 'ArrowLeft', 'Left arrow'),
+    el('span', '', `${at.index} of ${at.total} to review`), withKey(move(at.next, 'Next', icon('next')), 'ArrowRight', 'Right arrow'))
 }
 
 function header(app, issue) {

@@ -87,8 +87,15 @@ export function searchField(label, value, onInput) {
 }
 
 // The bar on top of a page that was opened from another page. The link carries that page's name.
+// The button that a key presses; app.js listens for the keys.
+export function withKey(node, key, hint) {
+  node.setAttribute('aria-keyshortcuts', key)
+  node.title = hint
+  return node
+}
+
 export function topBar(app, ...right) {
   const back = button('bar-button', () => app.back(), icon('previous'), app.backLabel())
   back.setAttribute('aria-label', 'Back to ' + app.backLabel())
-  return el('div', 'top-bar', back, ...right)
+  return el('div', 'top-bar', withKey(back, 'Escape', 'Esc'), ...right)
 }

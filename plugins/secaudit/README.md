@@ -228,6 +228,8 @@ network. Decisions are saved in `<project-root>/.secaudit/issues.json`.
 | False positives | What you dismissed and what the audit refuted, with the audit's reason. Search it, or filter by who closed it |
 | Hunters | What each hunter looks for, how it works, what it leaves out, and its issues on the board |
 
+Keys: Esc goes back. While you review a finding, the left and right arrows open the previous and next one.
+
 The first time the board opens after an upgrade, it reads duration, hunters and scope from the
 runs still on disk. What an older audit did not save shows as "Not recorded".
 
