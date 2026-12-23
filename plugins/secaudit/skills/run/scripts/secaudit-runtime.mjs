@@ -125,9 +125,9 @@ export async function inspect(options) {
       + '); pass --output to place them somewhere else')
   }
   if (undecidedDirs.length > 0) {
-    warnings.push('NOT AUDITED: ' + undecidedDirs.join(', ') + ' — these names usually hold build '
-      + 'output, and there is no Git record here to show otherwise. If they hold source, audit a '
-      + 'Git checkout where those files are tracked')
+    warnings.push('NOT AUDITED: ' + undecidedDirs.join(', ') + ' — Git cannot show whether these '
+      + 'hold source or build output (no Git record here, or a nested repository). If they hold '
+      + 'source, audit a Git checkout, or audit each folder as its own target')
   }
   if (scopeMisses.length > 0) {
     warnings.push('scope entries matched nothing under the target: ' + scopeMisses.join(', ')

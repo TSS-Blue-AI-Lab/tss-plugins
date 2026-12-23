@@ -1,5 +1,5 @@
 import {
-  mkdtempSync, mkdirSync, writeFileSync, symlinkSync, unlinkSync, realpathSync, existsSync,
+  mkdtempSync, mkdirSync, writeFileSync, symlinkSync, unlinkSync, realpathSync, existsSync, rmSync,
 } from 'node:fs'
 import { mkdtemp, writeFile, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -209,19 +209,43 @@ console.log('PASS runtime-source-corpus')
   assert.deepEqual(plain.undecidedDirs, ['bin', 'build', 'obj', 'src/target'])
 
   git('init', '-q')
-  // A repository that tracks nothing here (a staged copy in an ignored folder) knows nothing.
+  // A repository that ignores this whole tree (a staged copy) knows nothing about it.
+  put('.gitignore', '*\n')
   assert.deepEqual((await enumerateSource(root)).undecidedDirs, plain.undecidedDirs)
 
-  git('add', 'app.js', 'bin/cli.js', 'build', 'src')
+  put('.gitignore', 'obj/\nbin/Debug/\nbuild/out.js\n')
+  git('add', '.gitignore', 'app.js', 'bin/cli.js', 'build', 'src')
   const tracked = await enumerateSource(root)
-  assert.deepEqual(tracked.files, ['app.js', 'bin/cli.js', 'build/tasks/ünï.js', 'src/target/scan.js'])
+  assert.deepEqual(tracked.files, ['.gitignore', 'app.js', 'bin/cli.js', 'build/tasks/ünï.js', 'src/target/scan.js'])
   assert.deepEqual(tracked.undecidedDirs, [])
-  assert.deepEqual(tracked.excludedDirsHit, ['.git', 'obj'])
+  assert.deepEqual(tracked.excludedDirsHit, ['.git', 'node_modules', 'obj'])
 
   // Building during an audit must not move the corpus hash.
   const before = await hashSource(root, tracked.files)
   put('bin/Debug/out.js'); put('build/out.js')
   assert.equal(await hashSource(root, (await enumerateSource(root)).files), before)
+
+  // Source nobody committed yet is still source: only ignored files count as output.
+  put('bin/new.js')
+  assert.ok((await enumerateSource(root)).files.includes('bin/new.js'))
+  unlinkSync(join(root, 'bin', 'new.js'))
+
+  // Git lists a nested repository or submodule as one entry, without its files. Say it was skipped.
+  put('bin/nested/lib.js')
+  put('build2/build/lib.js')
+  for (const dir of ['bin/nested', 'build2/build']) {
+    const nested = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid',
+      '-c', 'commit.gpgsign=false', ...args], { cwd: join(root, dir), stdio: 'pipe' })
+    nested('init', '-q'); nested('add', '.'); nested('commit', '-qm', 'x')
+  }
+  assert.deepEqual((await enumerateSource(root)).undecidedDirs, ['bin/nested', 'build2/build'])
+  git('-c', 'advice.addEmbeddedRepo=false', 'add', 'bin/nested', 'build2/build')
+  const nestedRepos = await enumerateSource(root)
+  assert.deepEqual(nestedRepos.undecidedDirs, ['bin/nested', 'build2/build'])
+  assert.ok(!nestedRepos.files.some(f => f.endsWith('lib.js')))
+  git('rm', '-qrf', '--cached', 'bin/nested', 'build2/build')
+  rmSync(join(root, 'bin', 'nested'), { recursive: true, force: true })
+  rmSync(join(root, 'build2'), { recursive: true, force: true })
 
   // Scope reaches into them, and a target below the repository root works too.
   assert.deepEqual((await enumerateSource(root, { scope: ['bin'] })).files, ['bin/cli.js'])
