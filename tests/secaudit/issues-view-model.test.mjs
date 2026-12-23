@@ -52,6 +52,14 @@ const withTest = ingestRun(emptyStore(), {
 }).store
 assert.ok(detailView(withTest, withTest.issues[0].id).sections.some(s => s.key === 'dynamicTest'))
 
+// Other places of the same flaw, one per line. The first detail above has none and shows no section.
+const withPlaces = ingestRun(emptyStore(), {
+  runId: 'r1', runDir: '/x/r1', createdUtc: '2026-01-01T00:00:00Z', target: '/p', scope: [], status: 'ok',
+  observations: [observation({ alsoAt: ['src/b.js:2'], alsoFoundAs: [{ class: 'idor', at: 'src/a.js:1' }] })],
+}).store
+assert.equal(detailView(withPlaces, withPlaces.issues[0].id).sections.find(s => s.key === 'places').text,
+  'src/b.js:2\nidor at src/a.js:1')
+
 // Suppressed issues leave the board for the archive and keep their evidence.
 store = applyTransition(store, { issueId: id, action: 'false-positive',
   revision: store.revision, utc: '2026-01-02T00:00:00Z' }).store

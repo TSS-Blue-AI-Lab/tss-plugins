@@ -14,10 +14,15 @@ const ALLOWED = {
   suppressed: ['restore'],
 }
 
+// Observations stored by older versions have neither list.
+const otherPlaces = ({ alsoAt = [], alsoFoundAs = [] }) =>
+  [...alsoAt, ...alsoFoundAs.map(o => o.class + ' at ' + o.at)].join('\n')
+
 const SECTIONS = [
   { key: 'location', label: 'Location', from: o => o.path + ':' + o.line },
   { key: 'challenge', label: 'Challenge', from: o => o.challengeReason },
   { key: 'trace', label: 'Trace evidence', from: o => o.traceEvidence },
+  { key: 'places', label: 'Other places', from: otherPlaces },
   { key: 'impact', label: 'Impact', from: o => o.impact },
   { key: 'remediation', label: 'Remediation', from: o => o.remediation },
   { key: 'dynamicTest', label: 'Dynamic test', from: o => o.dynamicTest },
