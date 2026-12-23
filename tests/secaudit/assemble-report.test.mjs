@@ -142,7 +142,9 @@ for (const [verdicts, expected] of [
 
 // Code under audit can contain the labels these files are parsed by. Quoted in an answer, they must not
 // change the record, on the first run or the next.
-for (const label of ['Class:** foo', 'Class:** xss', 'Variants:** x', 'Challenge:** x', 'Trace:** UNREACHABLE']) {
+for (const label of ['Class:** foo', 'Class:** xss', 'Variants:** x', 'Challenge:** x', 'Trace:** UNREACHABLE',
+  // Split labels, which removing marks once would join into a whole one.
+  'Cla**ss:** xss', 'Vari**ants:** x', 'C**la**ss:** xss']) {
   for (const stars of ['**', '****']) {
     const text = 'prints ' + stars + label
     const { runDir, sast, report } = makeRun({

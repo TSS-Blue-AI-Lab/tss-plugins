@@ -4,11 +4,18 @@
 import { readFile, realpath, stat } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
 
-// One line, without the bold marks of a "**Label:**": deduped.md is parsed by those, and this text can
-// quote the audited code.
-const clean = value => (typeof value === 'string'
-  ? value.replace(/\s+/g, ' ').replace(/\*{2,}(?=\s*[A-Za-z][\w ]*:)/g, '').trim()
-  : '')
+// deduped.md is parsed by its "**Label:**" marks, and this text can quote the audited code. Repeated
+// until nothing changes, because removing one mark can join a split label into a whole one.
+function withoutLabels(text) {
+  let current = text
+  let previous
+  do {
+    previous = current
+    current = previous.replace(/\*{2,}(?=\s*[A-Za-z][\w ]*:)/g, '')
+  } while (current !== previous)
+  return current
+}
+const clean = value => (typeof value === 'string' ? withoutLabels(value.replace(/\s+/g, ' ')).trim() : '')
 const PLACE = /^`?(.+?):(\d+)(?:-\d+)?`?$/
 const NO_CONDITION = /^(none|n\/a|null)?\.?$/i
 export const isNetworkPath = path => /^[\\/]{2}/.test(path)

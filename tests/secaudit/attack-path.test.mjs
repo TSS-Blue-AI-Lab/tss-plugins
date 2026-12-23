@@ -68,6 +68,8 @@ for (const condition of ['', ' ', 'none', 'None.', 'N/A', null, undefined, 5]) {
   const { traceEvidence, attackPath } = await read({ path, evidence: 'b\nc', condition: 'd\ne' })
   assert.ok(!/\n/.test(traceEvidence + attackPath[0].step))
 }
+// Only label marks go: the same characters in a file pattern or a formula stay.
+assert.equal((await read({ evidence: 'src/**/*.js runs 2 ** n times' })).traceReason, 'src/**/*.js runs 2 ** n times')
 // Nobody gets there, so there is no path to show, whatever the agent sent.
 assert.deepEqual(await readTraceDetails(
   { verdict: 'UNREACHABLE', evidence: 'admins only', path: [{ step: 'x' }], condition: 'y' }, work,
