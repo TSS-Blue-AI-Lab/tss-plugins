@@ -103,3 +103,13 @@ console.log('issues-view-model: ok')
   assert.equal(run.find(c => c.path === 'r.py').unsure, false)
   console.log('issues-view-model board ordering and unsure: ok')
 }
+
+// A person's own decisions lead the false positives, or many refuted findings bury them. Newest first in each group.
+{
+  const closed = (id, suppressedBy) => ({
+    ...store.issues[0], id, humanState: 'suppressed', suppressedBy,
+  })
+  const mixed = { ...store, issues: [closed('a1', 'audit'), closed('h1', 'human'), closed('a2', 'audit'), closed('h2', 'human')] }
+  assert.deepEqual(archiveView(mixed).cards.map(c => c.id), ['h2', 'h1', 'a2', 'a1'])
+}
+console.log('issues-view-model false positive order: ok')

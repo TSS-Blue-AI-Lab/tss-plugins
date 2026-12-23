@@ -83,3 +83,19 @@ for (const [, selector, body] of containing) {
   assert.match(body, /overflow-y:\s*auto/)
 }
 console.log('issues-ui-parity scroll scope: ok')
+
+// Audit runs say what is missing instead of guessing it.
+const runs = readFileSync(join(ui, 'runs.js'), 'utf8')
+for (const text of ['Every audit of this project, newest first.', 'No report found, so nothing was imported.',
+  'Not imported yet. Open the board again to import it.', 'No audits in this project yet.', 'Whole project']) {
+  assert.ok(runs.includes(text), 'the audit run pages do not say: ' + text)
+}
+console.log('issues-ui-parity audit runs: ok')
+
+// A long reason is clamped by the stylesheet, so its full text stays on the page.
+assert.match(css, /line-clamp:\s*3/)
+for (const text of ['No reason recorded', 'No issues from this hunter on the board.',
+  ' A separate challenge step then tries to disprove each candidate before it reaches the board.']) {
+  assert.ok(js.includes(text), 'the page does not say: ' + text)
+}
+console.log('issues-ui-parity false positives and hunters: ok')

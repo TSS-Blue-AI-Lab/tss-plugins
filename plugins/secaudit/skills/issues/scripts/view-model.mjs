@@ -83,10 +83,13 @@ function closingReason(issue) {
   return reason ?? null
 }
 
+// A person's own decisions come first, or many refuted findings bury them. Newest first in each group.
 export function archiveView(store) {
+  const closed = store.issues.filter(i => i.humanState === 'suppressed').reverse()
+  const byAudit = issue => Number(issue.suppressedBy === 'audit')
   return {
     revision: store.revision,
-    cards: store.issues.filter(i => i.humanState === 'suppressed')
+    cards: closed.sort((a, b) => byAudit(a) - byAudit(b))
       .map(issue => ({ ...toCard(issue), reason: closingReason(issue) })),
   }
 }
