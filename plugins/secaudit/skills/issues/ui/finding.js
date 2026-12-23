@@ -1,5 +1,5 @@
 // One finding: what it is, how it is reached, and the decision about it.
-import { el, button, severityTag, richText, pathText, topBar } from './dom.js'
+import { el, button, icon, severityTag, richText, pathText, topBar } from './dom.js'
 import {
   findingSections, findingLead, decisionPanel, evidenceLabel, queuePosition,
   weaknessName, formatDate, formatTime, NOT_RECORDED,
@@ -23,13 +23,13 @@ const EVENTS = {
 function queueNav(app, view) {
   const at = view.queue && queuePosition(view.queue, view.issueId)
   if (!at) return null
-  const move = (label, issueId) => {
-    const node = button('text-link', () => app.replaceView({ ...view, issueId }), label)
+  const move = (issueId, ...content) => {
+    const node = button('bar-button', () => app.replaceView({ ...view, issueId }), ...content)
     node.disabled = !issueId
     return node
   }
-  return el('div', 'queue', move('Previous', at.previous),
-    el('span', '', `${at.index} of ${at.total} to review`), move('Next', at.next))
+  return el('div', 'queue', move(at.previous, icon('previous'), 'Previous'),
+    el('span', '', `${at.index} of ${at.total} to review`), move(at.next, 'Next', icon('next')))
 }
 
 function header(app, issue) {

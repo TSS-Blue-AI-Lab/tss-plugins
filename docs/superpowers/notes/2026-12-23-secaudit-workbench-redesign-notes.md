@@ -39,3 +39,7 @@ The plan read an audit's result from the stored evidence. Two audits that report
 ### D7 — The page says when two audits disagree
 
 The design describes a refuted finding as closed. An issue that an earlier audit reported stays open when a later one refutes it or cannot decide. The page now gives the latest verdict first, then the earlier report, and never says "It needs no review" for an open issue.
+
+### D8 — Back is a button, by user request
+
+The canvas shows the way back as plain text in the top bar. After trying the page, the user asked for a real back button and an aligned bar. Back, Previous and Next are now the same button with a chevron. The dropdown on the false positives page draws its own arrow.

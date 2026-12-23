@@ -6,8 +6,9 @@
 .closed-head h1 { grid-area: 1 / 1; }
 .closed-head p { grid-area: 2 / 1 / auto / -1; }
 .closed-controls { grid-area: 1 / 2; display: flex; align-items: center; gap: 16px; margin: -5px 0 -4px; }
-.closed-filter { display: flex; align-items: center; gap: 10px; font-size: 15px; }
-.closed-filter select { height: 48px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--deep); color: var(--ink); font: inherit; font-size: 15px; }
+.closed-filter { position: relative; display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.closed-filter select { height: 48px; padding: 0 40px 0 14px; appearance: none; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--deep); color: var(--ink); font: inherit; font-size: 15px; }
+.closed-filter svg { position: absolute; right: 12px; width: 16px; height: 16px; stroke: var(--muted); pointer-events: none; }
 .row-link { display: block; }
 .row-link .cell-title, .row-link .cell-name, .row-link .cell-path { display: block; }
 .row-link .cell-path { margin-top: 4px; }

@@ -1,7 +1,6 @@
 /* The finding pages. Shared parts are in app.css. */
 
-.queue { display: flex; align-items: center; gap: 24px; font-size: 15px; }
-.queue .text-link:disabled { color: var(--faint); font-weight: 400; cursor: default; }
+.queue { display: flex; align-items: center; gap: 16px; font-size: 15px; line-height: 1; }
 .finding-grid { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 64px; padding: 44px 40px 64px; }
 .finding article { display: flex; flex-direction: column; gap: 40px; min-width: 0; }
 .finding aside { display: flex; flex-direction: column; gap: 32px; min-width: 0; }

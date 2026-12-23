@@ -2,6 +2,9 @@
 // Path data only: the SVG element is built with createElementNS in dom.js so no markup string
 // is ever assigned into the DOM.
 export const ICONS = {
+  previous: { viewBox: '0 0 24 24', shapes: [{ tag: 'path', attrs: { d: 'm15 5-7 7 7 7' } }] },
+  open: { viewBox: '0 0 24 24', shapes: [{ tag: 'path', attrs: { d: 'm6 9 6 6 6-6' } }] },
+  next: { viewBox: '0 0 24 24', shapes: [{ tag: 'path', attrs: { d: 'm9 5 7 7-7 7' } }] },
   board: { viewBox: '0 0 24 24', shapes: [
     { tag: 'rect', attrs: { x: '3', y: '3', width: '18', height: '18', rx: '2' } },
     { tag: 'path', attrs: { d: 'M9 3v18M15 3v18' } },

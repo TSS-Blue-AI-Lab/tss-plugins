@@ -1,5 +1,5 @@
 // The issues closed as false positive, by a reviewer or by the audit, with search and a filter.
-import { el, button, richText, table, issueCell, pageHead, searchField } from './dom.js'
+import { el, button, icon, richText, table, issueCell, pageHead, searchField } from './dom.js'
 import { filterClosed, weaknessName } from './format.js'
 
 const SUBTITLE = 'Reviewer decisions hold in every future audit. If a later audit stops refuting an issue, it returns to the inbox.'
@@ -31,7 +31,7 @@ function closedBySelect(value, onChange) {
   }))
   select.value = value
   select.addEventListener('change', () => onChange(select.value))
-  return el('label', 'closed-filter', el('span', 'muted', 'Closed by'), select)
+  return el('label', 'closed-filter', el('span', 'muted', 'Closed by'), select, icon('open'))
 }
 
 export async function renderFalsePositives(app, view) {

@@ -87,5 +87,8 @@ export function searchField(label, value, onInput) {
 }
 
 // The bar on top of a page that was opened from another page. The link carries that page's name.
-export const topBar = (app, ...right) => el('div', 'top-bar',
-  button('text-link', () => app.back(), app.backLabel()), ...right)
+export function topBar(app, ...right) {
+  const back = button('bar-button', () => app.back(), icon('previous'), app.backLabel())
+  back.setAttribute('aria-label', 'Back to ' + app.backLabel())
+  return el('div', 'top-bar', back, ...right)
+}
