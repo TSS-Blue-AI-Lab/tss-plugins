@@ -146,15 +146,15 @@ and `dedupe` prints `defects`, the records to trace.
    - *Verify* — run this yourself, not in a subagent (an agent can report a success the script never
      achieved):
      ```
-     node "<PLUGIN_ROOT>/skills/secaudit-generate-artifacts/scripts/verify-artifacts.mjs" --run-dir "$RUNDIR"
+     node "<PLUGIN_ROOT>/skills/secaudit-generate-artifacts/scripts/verify-artifacts.mjs" --run-dir "$RUNDIR" --verdicts "<T1=REACHABLE,T2=UNREACHABLE,… as the Trace subagents answered, or none>"
      ```
-     It prints one JSON line `{sizes, missing}` and exits non-zero when `missing` is non-empty. If
-     anything is missing or empty, the publish did not produce the deliverables — report the run as
-     failed rather than reporting success.
+     It prints one JSON line with the counts, `missing` and `changed`, and exits non-zero when a file
+     is missing or a published verdict differs from what Trace answered. If so,
+     report the run as failed, and do not update the issues board.
 
 ## After the run
 Follow Step 4 of `<PLUGIN_ROOT>/skills/run/SKILL.md`: update the issues board, then send the final
-message in the shape given there. The counts, `state` and `cleanup` are in the line publish printed.
+message in the shape given there. The counts, `state` and `cleanup` are in the line verify printed.
 
 ```
 node "<PLUGIN_ROOT>/skills/issues/scripts/sync.mjs" --project "<projectRoot>"

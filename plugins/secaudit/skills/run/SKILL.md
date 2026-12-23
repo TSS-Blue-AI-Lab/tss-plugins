@@ -230,18 +230,23 @@ stop and re-launch with the correct `hunters:` array.
 
 ## Step 4 — report back
 
-First check that the report is really on disk, because an agent can report a success the script
-never achieved. Then bring the issues board up to date, so the message below can say what changed:
+First check the published report. The agent that wrote it read text from the audited code, and it can
+report a success the script never achieved. `<verdicts>` comes from the workflow result, unchanged:
 
 ```
-node "<PLUGIN_ROOT>/skills/secaudit-generate-artifacts/scripts/verify-artifacts.mjs" --run-dir "<runDir>"
+node "<PLUGIN_ROOT>/skills/secaudit-generate-artifacts/scripts/verify-artifacts.mjs" --run-dir "<runDir>" --verdicts "<verdicts>"
+```
+
+If it exits non-zero, the audit failed: name the `missing` files and the `changed` verdicts, send no
+result table, do not update the board, and stop.
+
+Only after it succeeds, bring the issues board up to date, so the message below can say what changed:
+
+```
 node "<PLUGIN_ROOT>/skills/issues/scripts/sync.mjs" --project "<projectRoot>"
 ```
 
-If the first command exits non-zero, the audit failed: name the `missing` files, send no result
-table, and stop.
-
-Otherwise send ONE final message in this shape. The reader may never have used secaudit: use these
+Then send ONE final message in this shape. The reader may never have used secaudit: use these
 words, and do not print field names or verdict codes. Opening the board is their next step, so its
 command stays directly under the headline, on its own line, with the real path filled in. In
 Codex the command is `$secaudit:issues "<projectRoot>"`.
@@ -271,7 +276,7 @@ Audited: <scope, or "the whole target">, for <hunters that ran, by plain name>.
 Details: <runDir>/trace.md (what ran) and <runDir>/work/sast/report-data.json (all findings).
 ```
 
-- The counts come from the workflow result (in Codex, from the line publish printed). Leave out
+- The counts, `state` and `cleanup` come from the line that `verify-artifacts.mjs` printed. Leave out
   rows whose count is 0. The table covers this run; the board covers every run, so the numbers can
   differ. When `sync` imported older runs too, say that its lines include them.
 - If nothing was confirmed and nothing needs a check, say that this audit found nothing in what it

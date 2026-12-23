@@ -151,6 +151,7 @@ const TASKS_SCHEMA = {
     properties: { hunter: { type: 'string' }, scope: { type: 'string' } } } } },
 }
 // Trace batch agents return verdicts (read-only); assemble-report.mjs writes them into deduped.md.
+const VERDICTS = ['REACHABLE', 'UNREACHABLE', 'NEEDS-PROOF']
 const TRACE_VERDICTS_SCHEMA = {
   type: 'object', required: ['verdicts'],
   properties: {
@@ -160,7 +161,7 @@ const TRACE_VERDICTS_SCHEMA = {
         type: 'object', required: ['id', 'verdict', 'evidence'],
         properties: {
           id: { type: 'string' },       // the T<n> id handed to the agent
-          verdict: { type: 'string', enum: ['REACHABLE', 'UNREACHABLE', 'NEEDS-PROOF'] },
+          verdict: { type: 'string', enum: VERDICTS },
           evidence: { type: 'string' }, // one-line path (REACHABLE) or dynamic test (NEEDS-PROOF)
         },
       },
@@ -282,7 +283,7 @@ async function challengeNewFindings(hunted) {
 function usableVerdicts(batch, verdicts) {
   return batch.flatMap(f => {
     const own = verdicts.filter(v => v.id === f.id)
-    return own.length === 1 && own[0].evidence?.trim() ? [{ ...f, ...own[0] }] : []
+    return own.length === 1 && own[0].evidence?.trim() && VERDICTS.includes(own[0].verdict) ? [{ ...f, ...own[0] }] : []
   })
 }
 
@@ -427,10 +428,13 @@ const artifactSummary = await robustAgent(
 )
 note(`Generate Artifacts / Publish: ${artifactSummary.confirmed} confirmed / ${artifactSummary.refuted} refuted / ${artifactSummary.manualReview} manual review / ${artifactSummary.dismissed} dismissed → ${runDir}`)
 
-// An agent can report a success the script never achieved, and this sandbox cannot look at files. So
-// the launcher runs verify-artifacts.mjs itself before it reports the audit as finished.
+// The agent above read text from the audited code, and it can report a success the script never
+// achieved. This sandbox cannot look at files, so the launcher runs verify-artifacts.mjs itself: it
+// compares these verdicts with the published ones. Ids and fixed words only, never evidence.
+const verdicts = deduped.defects.map(({ id }) => `${id}=${traced.find(t => t.id === id).verdict}`).join(',') || 'none'
 return {
   runDir,
+  verdicts,
   scope: auditScope,
   projectRoot,
   confirmed: artifactSummary.confirmed,
