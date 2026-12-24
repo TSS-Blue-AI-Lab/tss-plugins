@@ -57,5 +57,9 @@ loopback only and serves one project. Tell the user to stop it with Ctrl-C when 
 - A finding the AUDIT refuted is archived too, but provisionally: it is labelled as the audit's
   verdict, it is not suppressed in later reports, and a later run that stops refuting it puts it
   back in the inbox. Only human dismissals are absolute.
+- A Done issue that a later audit finds again moves to Human confirmed. If that audit could not
+  decide, it moves to the inbox. If that audit refuted it, it stays Done.
+- "May be a repeat of a dismissed issue" marks a new finding close to one a human dismissed: same
+  function, or the same class in the same file. It can also be a different flaw, so a human decides.
 - A finding that stops appearing is NOT marked done: scope and coverage differ between runs.
 - Historical reports are unchanged by anything done on the board.

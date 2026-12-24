@@ -56,7 +56,7 @@ The audit's opinion and your decision are separate. "Reachable" is the audit's o
 
 | Place | Meaning | How it gets there |
 |---|---|---|
-| Audit inbox | Waiting for you | Every new finding the audit did not refute |
+| Audit inbox | Waiting for you | Every new finding the audit did not refute, or a Done issue a later audit is unsure about |
 | Human confirmed | A person agreed it is real | You confirm it, or an audit finds a Done issue again |
 | Done | A person marked it fixed | You mark it done |
 | False positives | Put aside, on its own page | You dismiss it ("Dismissed by a reviewer"), or the audit refuted it ("Refuted by the audit") |
@@ -64,6 +64,10 @@ The audit's opinion and your decision are separate. "Reachable" is the audit's o
 Your dismissal stays until you restore it. The audit's own is provisional: if a later audit no
 longer refutes the finding, it returns to the inbox. An issue that stops appearing is never marked
 done for you, because audits differ in what they cover.
+
+**"May be a repeat of a dismissed issue"** means a new finding is close to one you dismissed: in the
+same function, or the same kind of flaw in the same file. Audits can name another line for the same
+flaw. It can also be a different flaw, so compare the two before you decide.
 
 **"Identity needs a merge decision"** means a finding may be the same as an issue already there,
 but the audit could not be sure. There is no merge button: compare the issues and review as usual.

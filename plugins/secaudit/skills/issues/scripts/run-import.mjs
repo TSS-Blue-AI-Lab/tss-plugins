@@ -47,6 +47,8 @@ function toObservation(finding, runId) {
     alsoFoundAs: finding.alsoFoundAs ?? [],
     fingerprint: anchored ?? legacyFingerprintFor(finding),
     fingerprintKind: anchored ? 'anchor' : 'legacy',
+    // The function or class around the line, or null when there is none or it is not known.
+    declaration: finding.anchor?.anchorKind === 'decl' ? finding.anchor.anchorName : null,
     // The audit's own verdict bucket: confirmed, refuted, or manual-review. The board uses it
     // to keep refuted findings out of the triage inbox without re-deriving the rule.
     bucket: classifyFinding(finding).bucket,

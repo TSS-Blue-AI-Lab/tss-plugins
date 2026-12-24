@@ -60,6 +60,8 @@ const anchored = await importRun(makeRun({
   })),
 }))
 assert.equal(anchored.observations[0].fingerprintKind, 'anchor')
+assert.equal(anchored.observations[0].declaration, 'handler')
+assert.equal(legacy.observations[0].declaration, null)
 assert.equal(anchored.observations[0].fingerprint, 'fp1:' + 'b'.repeat(24))
 
 // The attack path and the other places come along; an older report simply has none.
