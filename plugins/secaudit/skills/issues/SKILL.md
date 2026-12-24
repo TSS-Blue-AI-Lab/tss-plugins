@@ -60,6 +60,7 @@ loopback only and serves one project. Tell the user to stop it with Ctrl-C when 
 - A Done issue that a later audit finds again moves to Human confirmed. If that audit could not
   decide, it moves to the inbox. If that audit refuted it, it stays Done.
 - "May be a repeat of a dismissed issue" marks a new finding close to one a human dismissed: same
-  function, or the same class in the same file. It can also be a different flaw, so a human decides.
+  function, or the same class a few lines away (anywhere in the file when the function is not
+  known). It can also be a different flaw, so a human decides.
 - A finding that stops appearing is NOT marked done: scope and coverage differ between runs.
 - Historical reports are unchanged by anything done on the board.

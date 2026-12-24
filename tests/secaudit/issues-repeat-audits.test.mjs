@@ -60,7 +60,10 @@ const repeatOf = (store, observation, day = '20') => {
 const known = { id: dismissed.issues[0].id, title: 'Finding 1' }
 assert.deepEqual(repeatOf(dismissed, obs('2', { line: 3 })), known, 'another line of the function')
 assert.deepEqual(repeatOf(dismissed, obs('2', { class: 'idor' })), known, 'another hunter, same function')
-assert.equal(repeatOf(dismissed, obs('2', { declaration: 'list' })), null, 'another function')
+assert.equal(repeatOf(dismissed, obs('2', { declaration: 'list', line: 40 })), null, 'another function')
+// A decorator or route line above a function counts as the function before it, so a few lines matter more.
+assert.deepEqual(repeatOf(dismissed, obs('2', { declaration: 'list', line: 5 })), known, 'the line next to it')
+assert.equal(repeatOf(dismissed, obs('2', { declaration: 'list', line: 5, class: 'idor' })), null)
 assert.equal(repeatOf(dismissed, obs('2', { path: 'b.js' })), null, 'another file')
 // Without a function on both sides, only the same kind of flaw in the same file is close enough.
 assert.deepEqual(repeatOf(dismissed, obs('2', { declaration: null })), known)

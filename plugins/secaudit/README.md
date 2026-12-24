@@ -66,7 +66,7 @@ longer refutes the finding, it returns to the inbox. An issue that stops appeari
 done for you, because audits differ in what they cover.
 
 **"May be a repeat of a dismissed issue"** means a new finding is close to one you dismissed: in the
-same function, or the same kind of flaw in the same file. Audits can name another line for the same
+same function, or the same kind of flaw close by in the same file. Audits can name another line for the same
 flaw. It can also be a different flaw, so compare the two before you decide.
 
 **"Identity needs a merge decision"** means a finding may be the same as an issue already there,

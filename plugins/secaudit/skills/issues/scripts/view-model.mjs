@@ -51,6 +51,8 @@ function earlierReport(issue) {
 const isUnsure = issue =>
   issue.severity == null && latestObservationRecord(issue).challengeVerdict === 'UNSURE'
 
+const NEARBY_LINES = 3
+
 // An agent can name another line, or another kind of flaw, for something a person already dismissed,
 // and then it arrives as a new issue. It may also be a different flaw, so this only points at the
 // dismissed one and never hides anything. One audit that reported both saw two flaws.
@@ -63,7 +65,10 @@ function mayRepeat(store, issue) {
     if (other.humanState !== 'suppressed' || other.suppressedBy === 'audit' || other.path !== issue.path) return false
     if (other.observations.some(o => runs.has(o.runId))) return false
     const known = declarationOf(other)
-    return declaration && known ? declaration === known : other.class === issue.class
+    if (declaration && declaration === known) return true
+    // A decorator above a function counts as the function before it, so a line close by is enough.
+    const near = Math.abs(other.line - issue.line) <= NEARBY_LINES
+    return other.class === issue.class && (near || !declaration || !known)
   })
   const match = close.find(other => other.class === issue.class) ?? close[0]
   return match ? { id: match.id, title: match.title } : null
