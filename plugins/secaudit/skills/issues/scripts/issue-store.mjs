@@ -130,13 +130,14 @@ function attach(issue, observation, runCreatedUtc) {
   // Only a run that STARTED after the human's decision can reopen it: importing an old run late
   // is new information about the past, not evidence the defect came back.
   const isNewer = !next.lastHumanUtc || (runCreatedUtc != null && runCreatedUtc > next.lastHumanUtc)
-  if (issue.humanState === 'done' && isNewer) {
+  // A refuted finding agrees with Done. An unsure one is a question, so a person looks again.
+  if (issue.humanState === 'done' && isNewer && observation.bucket !== 'refuted') {
+    const [to, outcome] = observation.challengeVerdict === 'UNSURE' ? ['inbox', 'recheck'] : ['confirmed', 'reopened']
     return {
-      issue: withEvent({ ...next, humanState: 'confirmed' }, {
-        utc: runCreatedUtc, actor: 'system', type: 'reopened',
-        from: 'done', to: 'confirmed', runId: observation.runId,
+      issue: withEvent({ ...next, humanState: to }, {
+        utc: runCreatedUtc, actor: 'system', type: outcome, from: 'done', to, runId: observation.runId,
       }),
-      outcome: 'reopened',
+      outcome,
     }
   }
   return {

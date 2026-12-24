@@ -51,6 +51,29 @@ function earlierReport(issue) {
 const isUnsure = issue =>
   issue.severity == null && latestObservationRecord(issue).challengeVerdict === 'UNSURE'
 
+const NEARBY_LINES = 3
+
+// An agent can name another line, or another kind of flaw, for something a person already dismissed,
+// and then it arrives as a new issue. It may also be a different flaw, so this only points at the
+// dismissed one and never hides anything. One audit that reported both saw two flaws.
+function mayRepeat(store, issue) {
+  if (issue.humanState !== 'inbox') return null
+  const declarationOf = i => latestObservationRecord(i).declaration ?? null
+  const runs = new Set(issue.observations.map(o => o.runId))
+  const declaration = declarationOf(issue)
+  const close = store.issues.filter(other => {
+    if (other.humanState !== 'suppressed' || other.suppressedBy === 'audit' || other.path !== issue.path) return false
+    if (other.observations.some(o => runs.has(o.runId))) return false
+    const known = declarationOf(other)
+    if (declaration && declaration === known) return true
+    // A decorator above a function counts as the function before it, so a line close by is enough.
+    const near = Math.abs(other.line - issue.line) <= NEARBY_LINES
+    return other.class === issue.class && (near || !declaration || !known)
+  })
+  const match = close.find(other => other.class === issue.class) ?? close[0]
+  return match ? { id: match.id, title: match.title } : null
+}
+
 export function toCard(issue) {
   return {
     id: issue.id,
@@ -76,7 +99,7 @@ export function boardView(store) {
   for (const issue of store.issues) {
     if (issue.ambiguous) ambiguousCount += 1
     if (issue.humanState === 'suppressed') { archivedCount += 1; continue }
-    columns[issue.humanState].push(toCard(issue))
+    columns[issue.humanState].push({ ...toCard(issue), mayRepeat: mayRepeat(store, issue) })
   }
   // Each lane reads worst-first, like a run's record.
   for (const cards of Object.values(columns)) cards.sort(bySeverity)
@@ -119,7 +142,10 @@ export function detailView(store, issueId) {
   const latest = latestObservationRecord(issue)
   return {
     revision: store.revision,
-    issue: { ...issue, unsure: isUnsure(issue), latestObservation: latest, earlierReport: earlierReport(issue) },
+    issue: {
+      ...issue, unsure: isUnsure(issue), latestObservation: latest,
+      earlierReport: earlierReport(issue), mayRepeat: mayRepeat(store, issue),
+    },
     // Same source as the card's buttons, so the detail can never offer a rejected move either.
     allowedActions: ALLOWED[issue.humanState] ?? [],
     facts: seenFacts(store, issue),

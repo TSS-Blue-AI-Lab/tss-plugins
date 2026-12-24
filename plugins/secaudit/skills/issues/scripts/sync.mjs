@@ -9,7 +9,7 @@ import { importRun } from './run-import.mjs'
 import { readStore, writeStore, ingestRun } from './issue-store.mjs'
 
 export const EMPTY_SUMMARY = () =>
-  ({ new: 0, repeat: 0, reopened: 0, suppressed: 0, ambiguous: 0, refuted: 0, unrefuted: 0 })
+  ({ new: 0, repeat: 0, reopened: 0, recheck: 0, suppressed: 0, ambiguous: 0, refuted: 0, unrefuted: 0 })
 
 // What the summary means, in the words the board uses. Written here so every client reports the
 // same thing. Counts are findings, from every run this sync imported.
@@ -17,6 +17,7 @@ const CHANGES = {
   new: n => `${n} new ${n === 1 ? 'issue' : 'issues'}, waiting in "Audit inbox".`,
   unrefuted: n => `${n} back in "Audit inbox": an earlier audit ruled this out, a later one did not.`,
   reopened: n => `${n} marked "Done" but found again, moved to "Human confirmed".`,
+  recheck: n => `${n} marked "Done", but a later audit could not decide, moved to "Audit inbox".`,
   ambiguous: n => `${n} may match an issue already on the board, but the audit could not be sure. `
     + 'Marked "Identity needs a merge decision"; there is no merge button, so compare and review as usual.',
   repeat: n => `${n} already on the board, seen again.`,

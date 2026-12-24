@@ -8,6 +8,8 @@
 .finding-head { display: flex; flex-direction: column; gap: 18px; }
 .finding-tags { display: flex; align-items: center; gap: 14px; }
 .finding-merge { color: var(--amber); font-size: 14px; }
+.repeat-link { display: inline; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.repeat-link:hover { color: var(--ink); }
 .finding h1 { font-size: 32px; line-height: 1.2; text-wrap: balance; }
 .finding-lead { max-width: 66ch; font-size: 18px; line-height: 1.55; text-wrap: pretty; }
 

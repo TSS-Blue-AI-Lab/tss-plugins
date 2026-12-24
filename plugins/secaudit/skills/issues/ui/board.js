@@ -28,7 +28,8 @@ function issueCard(app, card, stage, queue) {
     el('span', 'card-meta',
       pathText('card-path', card.path, card.line),
       el('span', 'card-weakness', weaknessName(app.state.hunters, card.class)),
-      card.ambiguous ? el('span', 'card-note', 'Identity needs a merge decision') : null))
+      card.ambiguous ? el('span', 'card-note', 'Identity needs a merge decision') : null,
+      card.mayRepeat ? el('span', 'card-note', 'May be a repeat of a dismissed issue') : null))
   node.draggable = true
   node.addEventListener('dragstart', event => {
     dragged = { id: card.id, from: stage }

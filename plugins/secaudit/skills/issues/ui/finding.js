@@ -12,6 +12,7 @@ const EVENTS = {
   'suppressed-match': 'Found again by an audit and kept closed',
   'no-longer-refuted': 'No longer refuted by the audit, moved to the inbox',
   reopened: 'Found again by an audit and moved from done to confirmed',
+  recheck: 'An audit could not decide, moved from done to the inbox',
   confirm: 'Confirmed by a reviewer',
   done: 'Marked as done by a reviewer',
   reopen: 'Moved back to the inbox by a reviewer',
@@ -32,11 +33,15 @@ function queueNav(app, view) {
     el('span', '', `${at.index} of ${at.total} to review`), withKey(move(at.next, 'Next', icon('next')), 'ArrowRight', 'Right arrow'))
 }
 
+const repeatNote = (app, { id, title }) => el('p', 'finding-merge', 'May be a repeat of a dismissed issue: ',
+  button('repeat-link', () => app.navigate({ name: 'detail', issueId: id }), title))
+
 function header(app, issue) {
   const lead = findingLead(issue)
   return el('div', 'finding-head',
     el('div', 'finding-tags', severityTag(issue), el('span', '', weaknessName(app.state.hunters, issue.class))),
     issue.ambiguous ? el('p', 'finding-merge', 'Identity needs a merge decision') : null,
+    issue.mayRepeat ? repeatNote(app, issue.mayRepeat) : null,
     el('h1', '', issue.title),
     lead ? richText('p', 'finding-lead prose', lead) : null)
 }

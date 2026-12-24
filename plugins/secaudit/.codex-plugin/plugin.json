@@ -1,6 +1,6 @@
 {
   "name": "secaudit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Agentic source-code security audit: Recon, one Hunter per vulnerability class, adversarial Challenge, optional Blindspot Sweep, Dedupe, and reachability Trace, with results on a local issues board that carries findings across runs. Runs against any local repository; never mutates the target.",
   "author": {
     "name": "dani-mezei"
