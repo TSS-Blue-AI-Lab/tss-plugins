@@ -111,6 +111,10 @@ Severity runs from Critical to Low, by what a successful attack gives and who ca
 - Claude Code, or Codex.
 - No other dependencies: the scripts use Node built-ins only and there is no install step.
 
+> **Codex:** OpenAI may refuse a security audit with "flagged for possible cybersecurity
+> risk". Your account may then need extra access from OpenAI. A full audit in Codex has not
+> been tested for this version.
+
 ## Install
 
 ### Claude Code
