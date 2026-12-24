@@ -7,8 +7,8 @@ const scripts = join(dirname(fileURLToPath(import.meta.url)), '..', '..',
 // Windows: an absolute path is not a valid ESM specifier, so dynamic import takes a URL.
 const script = name => import(pathToFileURL(join(scripts, name)).href)
 const { emptyStore, ingestRun, applyTransition } = await script('issue-store.mjs')
-const { boardView, archiveView, detailView, runsView, runDetailView } =
-  await script('view-model.mjs')
+const { boardView, archiveView, detailView } = await script('view-model.mjs')
+const { runDetailView } = await script('run-views.mjs')
 
 const observation = (over = {}) => ({
   observationId: 'o1', runId: 'r1', class: 'sqli', path: 'a.py', line: 4,
@@ -34,23 +34,12 @@ assert.deepEqual(board.columns.inbox[0].allowedActions.sort(), ['confirm', 'fals
 
 const id = store.issues[0].id
 const detail = detailView(store, id)
-const keys = detail.sections.map(s => s.key)
-assert.deepEqual(keys, ['location', 'challenge', 'trace', 'impact', 'remediation'])
-// Absent optional sections are omitted, never invented, and present text is verbatim.
-assert.ok(!keys.includes('dynamicTest'))
-assert.equal(detail.sections.find(s => s.key === 'remediation').text,
-  'Use a parameterized query.')
+// The page builds its sections from the observation, so the view carries it whole and only once.
+assert.equal('sections' in detail, false)
+assert.equal(detail.issue.latestObservation.remediation, 'Use a parameterized query.')
 // The audit verdict stays visible and separate from human state.
 assert.equal(detail.issue.humanState, 'inbox')
 assert.equal(detail.issue.latestObservation.challengeVerdict, 'DEFECT')
-
-// A dynamic test appears only when the record carries one.
-const withTest = ingestRun(emptyStore(), {
-  runId: 'r9', runDir: '/x/r9', createdUtc: '2026-01-01T00:00:00Z', target: '/p', scope: [],
-  status: 'ok',
-  observations: [observation({ dynamicTest: 'GET /orders/999 as another account' })],
-}).store
-assert.ok(detailView(withTest, withTest.issues[0].id).sections.some(s => s.key === 'dynamicTest'))
 
 // Suppressed issues leave the board for the archive and keep their evidence.
 store = applyTransition(store, { issueId: id, action: 'false-positive',
@@ -60,15 +49,6 @@ assert.equal(boardView(store).archivedCount, 1)
 const archived = archiveView(store)
 assert.equal(archived.cards.length, 1)
 assert.deepEqual(archived.cards[0].allowedActions, ['restore'])
-
-// Runs merge discovery with import state so an unavailable run is visible, with its reason.
-const runs = runsView(store, [
-  { runId: 'r1', runDir: '/x/r1' },
-  { runId: 'r2', runDir: '/x/r2', status: 'unavailable', reason: 'no report-data.json' },
-])
-assert.equal(runs.runs.length, 2)
-assert.equal(runs.runs.find(r => r.runId === 'r2').status, 'unavailable')
-assert.match(runs.runs.find(r => r.runId === 'r2').reason, /report-data/)
 
 console.log('issues-view-model: ok')
 
@@ -93,30 +73,7 @@ console.log('issues-view-model: ok')
   assert.deepEqual(detail.cards.map(c => c.severity), ['Critical', 'High', 'High', 'Medium', null])
   // Ties break on path then line, so two reads of the same run never disagree.
   assert.deepEqual(detail.cards.filter(c => c.severity === 'High').map(c => c.line), [2, 9])
-  assert.equal(detail.facts.observations, 5)
   console.log('issues-view-model run ordering: ok')
-}
-
-// The runs list reads newest first: the run someone wants is nearly always the last one.
-{
-  const seen = ingestRun(emptyStore(), {
-    runId: '20260301T000000Z-cccccccc', runDir: '/x/c', createdUtc: '2026-03-01T00:00:00Z',
-    target: '/p', scope: [], status: 'ok', observations: [observation({ runId: '20260301T000000Z-cccccccc' })],
-  }).store
-  const listed = runsView(seen, [
-    { runId: '20260101T000000Z-aaaaaaaa', runDir: '/x/a' },
-    { runId: '20260301T000000Z-cccccccc', runDir: '/x/c' },
-    { runId: '20260201T000000Z-bbbbbbbb', runDir: '/x/b', status: 'unavailable', reason: 'no report-data.json' },
-  ]).runs
-  assert.deepEqual(listed.map(r => r.runId), [
-    '20260301T000000Z-cccccccc',
-    '20260201T000000Z-bbbbbbbb',
-    '20260101T000000Z-aaaaaaaa',
-  ])
-  // A run that was never imported has no createdUtc and still sorts correctly: the order comes
-  // from the run id, which begins with its own UTC timestamp.
-  assert.equal(listed[1].createdUtc, null)
-  console.log('issues-view-model run listing: ok')
 }
 
 // The board lanes read worst-first too, and a finding the audit could not decide (UNSURE) is
@@ -146,3 +103,26 @@ console.log('issues-view-model: ok')
   assert.equal(run.find(c => c.path === 'r.py').unsure, false)
   console.log('issues-view-model board ordering and unsure: ok')
 }
+
+// A person's own decisions lead the false positives, or many refuted findings bury them. Newest first in each group.
+{
+  const closed = (id, suppressedBy, lastHumanUtc = null) => ({
+    ...store.issues[0], id, humanState: 'suppressed', suppressedBy, lastHumanUtc,
+  })
+  const mixed = { ...store, issues: [closed('a1', 'audit'), closed('h1', 'human', '2026-01-03T00:00:00Z'), closed('a2', 'audit'), closed('h2', 'human', '2026-01-02T00:00:00Z')] }
+  assert.deepEqual(archiveView(mixed).cards.map(c => c.id), ['h1', 'h2', 'a2', 'a1'])
+}
+console.log('issues-view-model false positive order: ok')
+
+// Two audits that disagree: the page gets the latest record and the last one that reported a flaw.
+{
+  const at = (runId, over) => ({ runId, createdUtc: '2026-01-0' + runId.slice(1) + 'T00:00:00Z', status: 'ok', observations: [observation({ runId, ...over })] })
+  const refutedNow = { severity: null, challengeVerdict: 'NOT-A-DEFECT', bucket: 'refuted' }
+  const reported = ingestRun(emptyStore(), at('r1', {})).store
+  const both = ingestRun(reported, at('r2', refutedNow)).store
+  const { issue } = detailView(both, both.issues[0].id)
+  assert.equal(issue.latestObservation.challengeVerdict, 'NOT-A-DEFECT')
+  assert.equal(issue.earlierReport.runId, 'r1')
+  assert.equal(detailView(reported, issue.id).issue.earlierReport, null, 'nothing disagrees with a single report')
+}
+console.log('issues-view-model disagreeing audits: ok')

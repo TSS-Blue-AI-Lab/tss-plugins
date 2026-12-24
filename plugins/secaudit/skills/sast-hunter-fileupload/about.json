@@ -1,0 +1,26 @@
+{
+  "name": "Unsafe file upload",
+  "group": "Files and network",
+  "summary": "Finds uploads that accept dangerous files or let the file type check be bypassed.",
+  "looksFor": [
+    {
+      "label": "File type taken from the request header, which the sender controls"
+    },
+    {
+      "label": "Blocklists that miss some dangerous extensions"
+    },
+    {
+      "label": "Extension checks beaten by upper case or double extensions",
+      "example": "shell.PHP"
+    },
+    {
+      "label": "Stored file names that can leave the upload folder",
+      "example": "../../app/config"
+    },
+    {
+      "label": "Uploads stored where the web server can run them"
+    }
+  ],
+  "method": "It finds every place that receives and stores a file, then tests the validation at each one against known ways to bypass it.",
+  "ignores": "Uploads whose checks hold up against these bypasses."
+}

@@ -38,6 +38,32 @@ function issueIdFor(observation) {
 
 const seenKey = (runId, observationId) => runId + ' ' + observationId
 
+// What one audit said about an issue, or null when that is not known. A finding keeps its id when
+// two audits report it alike, so the plain id holds the latest record and an earlier one moves to
+// a key with its run. Stores of older versions lost the earlier one.
+export function recordOf(issue, { runId, observationId }) {
+  const latest = issue.evidence?.[observationId]
+  return issue.evidence?.[seenKey(runId, observationId)] ?? (latest?.runId === runId ? latest : null)
+}
+
+function withRecord(evidence, observation) {
+  const replaced = evidence?.[observation.observationId]
+  return {
+    ...evidence,
+    ...(replaced ? { [seenKey(replaced.runId, replaced.observationId)]: replaced } : {}),
+    [observation.observationId]: observation,
+  }
+}
+
+// Brings back a record that an older version lost, while its run is still on disk.
+function withLostRecord(issues, observation) {
+  const owner = issues.find(i => i.observations.some(o =>
+    o.runId === observation.runId && o.observationId === observation.observationId))
+  if (recordOf(owner, observation)) return issues
+  const evidence = { ...owner.evidence, [seenKey(observation.runId, observation.observationId)]: observation }
+  return issues.map(i => (i === owner ? { ...owner, evidence } : i))
+}
+
 // A legacy fingerprint carries a line number and no anchor, so it cannot be compared with an
 // anchored one. Rather than guess, an observation that merely RESEMBLES an existing issue is
 // attached and flagged for an explicit human merge decision.
@@ -82,8 +108,8 @@ function attach(issue, observation, runCreatedUtc) {
       fingerprint: observation.fingerprint,
     }],
     // The full record, kept so the detail view can show the audit's own words after the run
-    // directory is gone. Keyed by observationId, never overwritten in place.
-    evidence: { ...issue.evidence, [observation.observationId]: observation },
+    // directory is gone.
+    evidence: withRecord(issue.evidence, observation),
     lastSeenRunId: observation.runId,
   }
   if (issue.humanState === 'suppressed') {
@@ -151,6 +177,19 @@ function createIssue(observation, runCreatedUtc, ambiguous) {
   }
 }
 
+// Fills in what an older version did not record, or what was not known yet. Returns the same array
+// when there is nothing to add, so a sync without news writes nothing.
+function withRunFacts(importedRuns, importedRun) {
+  const recorded = importedRuns.find(r => r.runId === importedRun.runId)
+  const facts = {
+    scope: recorded.scope ?? importedRun.scope ?? [],
+    hunters: recorded.hunters ?? importedRun.hunters ?? [],
+    publishedUtc: recorded.publishedUtc ?? importedRun.publishedUtc ?? null,
+  }
+  if (Object.keys(facts).every(key => recorded[key] === facts[key])) return importedRuns
+  return importedRuns.map(r => (r === recorded ? { ...r, ...facts } : r))
+}
+
 export function ingestRun(store, importedRun) {
   if (importedRun.status !== 'ok') return { store, outcomes: [] }
   const seen = new Set()
@@ -161,7 +200,10 @@ export function ingestRun(store, importedRun) {
   const outcomes = []
   for (const observation of importedRun.observations) {
     const key = seenKey(observation.runId, observation.observationId)
-    if (seen.has(key)) continue
+    if (seen.has(key)) {
+      issues = withLostRecord(issues, observation)
+      continue
+    }
     seen.add(key)
     const { issue: match, ambiguous } = findMatch(issues, observation)
     if (!match) {
@@ -184,13 +226,13 @@ export function ingestRun(store, importedRun) {
     })
   }
   const alreadyRecorded = store.importedRuns.some(r => r.runId === importedRun.runId)
-  if (outcomes.length === 0 && alreadyRecorded) return { store, outcomes }
-  const importedRuns = alreadyRecorded ? store.importedRuns : [...store.importedRuns, {
+  const importedRuns = withRunFacts(alreadyRecorded ? store.importedRuns : [...store.importedRuns, {
     runId: importedRun.runId,
     createdUtc: importedRun.createdUtc,
     importedUtc: importedRun.createdUtc,
     observationCount: importedRun.observations.length,
-  }]
+  }], importedRun)
+  if (issues === store.issues && importedRuns === store.importedRuns) return { store, outcomes }
   return { store: { ...store, issues, importedRuns }, outcomes }
 }
 

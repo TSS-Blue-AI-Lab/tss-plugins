@@ -2,19 +2,19 @@
 name: sast-hunter-hardcodedsecrets
 description: >-
   Detect hardcoded sensitive data (API keys, access tokens, private keys, passwords,
-  etc.) in publicly accessible code — frontend JavaScript, mobile apps, client-side
-  bundles, and HTML templates — using an inline three-phase method: recon (find
-  secret candidates via references/sinks.md), verify (confirm real secrets in public
-  code paths via references/examples.md), and merge (write results). Requires
+  etc.) in code that reaches the public (browser, mobile, desktop, HTML templates) and
+  in server code, config, container and pipeline files. Uses an inline three-phase
+  method: recon (find secret candidates via references/sinks.md), verify (is it real,
+  and who can read it, via references/examples.md), and merge (write results). Requires
   sast/architecture.md (run sast-analysis first). Outputs findings to
   sast/hardcodedsecrets-results.md. Use when asked to find hardcoded secrets, leaked
   API keys, or exposed credentials.
 ---
 
-# Hardcoded Secrets in Public Code Detection
+# Hardcoded Secrets Detection
 
-You are performing a focused security assessment to find hardcoded sensitive data that is
-exposed in publicly accessible code. Work the method below **inline, in this one context**:
+You are performing a focused security assessment to find hardcoded sensitive data, both in code
+that reaches the public and in server code. Work the method below **inline, in this one context**:
 recon → verify → merge. Read the reference files as each phase directs.
 
 **Prerequisites**: `sast/architecture.md` must exist. Run the analysis skill first if it doesn't.
@@ -40,11 +40,11 @@ secret type, and the detection method.
 If you find zero candidates, write `sast/hardcodedsecrets-results.md` with an empty
 Findings section plus the Coverage section, and STOP — do not read `references/examples.md`.
 
-### Phase 2 — Verify: confirm real secrets in public code
+### Phase 2 — Verify: confirm real secrets and who can read them
 For each candidate, read `references/examples.md` for the concept, the secret-type
-catalog, and the verify heuristics: Question 1 (is it a real secret, not a placeholder or
-test key) and Question 2 (is it in publicly accessible code — frontend, mobile, or
-client-served files, vs. backend-only). Keep the real ones; drop safe patterns.
+catalog, and the verify heuristics: Question 1 (is it a real secret, not a placeholder, test or local
+value) and Question 2 (who can read it: everyone, or only people with access to the code). Keep the
+real ones; drop safe patterns.
 
 ### Phase 3 — Merge: write results
 Write `sast/hardcodedsecrets-results.md` using the output format below.
@@ -79,11 +79,12 @@ with only the new candidates — never modify the Executive Summary, an existing
 ## Important Reminders
 
 - Read `sast/architecture.md` for tech-stack context before starting.
-- **The key distinction is public accessibility**: a hardcoded AWS key in a Django view is bad practice but NOT a finding for this skill (it's server-side). The same key in a React component IS a finding because it ships to the browser.
+- **Say who can read it.** The same key is far worse in a React component, which ships to every browser, than in a Django view, which only people with access to the code can read. Both are findings. State which one it is, because the severity depends on it.
+- **Encryption and signing keys in server code belong to `crypto`**, and JWT secrets to `jwt`. Do not report them here as well.
 - **Trace the import chain when uncertain**: A file at `src/utils/config.ts` might be imported by both server and client code. Check who imports it. If ANY client-side code path imports it, the secrets are exposed.
 - **Mobile apps are always public**: All source code in Android, iOS, React Native, Flutter, and Xamarin apps should be treated as extractable. APKs can be decompiled with `apktool`/`jadx`, IPAs can be inspected, JS bundles in React Native are plaintext.
 - **Firebase client config is generally NOT a secret**: The standard Firebase client config (`apiKey`, `authDomain`, `projectId`, etc.) is designed for client-side use and protected by Firebase Security Rules. Only flag Firebase **admin/service account** keys or **server keys**.
 - **Stripe publishable keys are NOT secrets**: `pk_live_*` and `pk_test_*` are designed for client-side use. Only flag `sk_live_*` and `sk_test_*` (secret keys).
 - **`NEXT_PUBLIC_*`, `REACT_APP_*`, `VITE_*` env vars**: These are embedded into client bundles at build time. Only flag if the actual secret value is hardcoded in source code, not if it's read from an env var.
 - **Redact secrets in output**: When showing code snippets, always partially redact the secret value (e.g., `AKIA****WXYZ`, `sk_live_****abcd`). Never write the full secret value in the results file.
-- When in doubt about public accessibility, still record it as a `[FINDING]` with `**Confidence:** low` — never drop it. Downstream Challenge/Trace decide; false negatives are worse than false positives.
+- When in doubt whether a value is real or who can read it, still record it as a `[FINDING]` with `**Confidence:** low` — never drop it. Downstream Challenge/Trace decide; false negatives are worse than false positives.

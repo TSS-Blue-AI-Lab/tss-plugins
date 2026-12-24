@@ -38,6 +38,17 @@ assert.equal(legacy.observations[0].fingerprintKind, 'legacy')
 assert.ok(legacy.observations[0].fingerprint.startsWith('legacy1:'))
 assert.equal(legacy.observations[0].observationId, fixture.findings[0].id)
 
+// What the runs page shows comes along; a run without a publish time says so.
+assert.deepEqual(legacy.hunters, fixture.metadata.hunters)
+assert.equal(legacy.publishedUtc, null)
+{
+  const dir = makeRun({ layout: 'current', runId: 'r-published' })
+  const markerPath = join(dir, 'secaudit-run.json')
+  const marker = JSON.parse(readFileSync(markerPath, 'utf8'))
+  writeFileSync(markerPath, JSON.stringify({ ...marker, publishedUtc: '2026-01-01T00:41:00.000Z' }), 'utf8')
+  assert.equal((await importRun(dir)).publishedUtc, '2026-01-01T00:41:00.000Z')
+}
+
 // Findings with anchors import under anchor identity.
 const anchored = await importRun(makeRun({
   layout: 'current',
@@ -50,6 +61,21 @@ const anchored = await importRun(makeRun({
 }))
 assert.equal(anchored.observations[0].fingerprintKind, 'anchor')
 assert.equal(anchored.observations[0].fingerprint, 'fp1:' + 'b'.repeat(24))
+
+// The attack path and the other places come along; an older report simply has none.
+const partsOf = ({ attackPath, condition, traceReason, alsoAt, alsoFoundAs }) =>
+  ({ attackPath, condition, traceReason, alsoAt, alsoFoundAs })
+assert.deepEqual(partsOf(legacy.observations[0]),
+  { attackPath: null, condition: null, traceReason: null, alsoAt: [], alsoFoundAs: [] })
+const parts = {
+  attackPath: [{ step: 'GET /orders', at: null }], condition: 'signed in', traceReason: 'nothing checks it',
+  alsoAt: ['src/b.js:2'], alsoFoundAs: [{ class: 'idor', at: 'src/a.js:1' }],
+}
+const withParts = await importRun(makeRun({
+  layout: 'current', runId: 'r6', findings: fixture.findings.map((f, i) => (i === 0 ? { ...f, ...parts } : f)),
+}))
+assert.equal(withParts.status, 'ok', withParts.reason)
+assert.deepEqual(partsOf(withParts.observations[0]), parts)
 
 // Import is pure: calling it twice yields deeply equal results.
 const runDir = makeRun({ layout: 'current', runId: 'r3' })

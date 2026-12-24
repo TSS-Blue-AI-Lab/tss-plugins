@@ -42,6 +42,36 @@ Authorization logic is present but can be bypassed:
 - Role check is conditional on a request header or parameter the attacker controls
 - Middleware is registered but the route is mounted before the middleware applies
 
+### Class 4: Failing Open
+The check is there, but an error lets the request through (CWE-636, OWASP Top 10:2025 A10).
+
+```java
+// VULNERABLE: any problem while checking the signature skips the check
+try {
+    verifier.verify(request);
+} catch (SignatureException e) {
+    log.warn("could not verify", e);
+}
+chain.doFilter(request, response);
+
+// SECURE: only a finished check lets the request through
+try {
+    verifier.verify(request);
+} catch (SignatureException e) {
+    response.sendError(401);
+    return;
+}
+chain.doFilter(request, response);
+```
+
+A finding needs an error path that ends in **more access** than a finished check would give. Name what causes
+the error and whether an attacker can cause it, for example with a malformed value or by overloading a service.
+
+**Not a finding:**
+- An error that denies access, ends the request or reaches a global error handler
+- Going on without something that protects nothing, such as a cache, statistics or a log
+- A written decision to stay available where little is at stake, such as a rate limit on public pages: at most `low`
+
 ## Authorization Patterns That PREVENT Vulnerabilities
 
 When you see these patterns, the endpoint is likely **not vulnerable**:
@@ -337,6 +367,7 @@ check on a privileged endpoint (vertical escalation).
    - Does the auth gate apply to the route group but the specific route is excluded via an `except` list?
    - Is there a secondary unauthenticated path to the same function (e.g., an internal API alias)?
    - Does the middleware apply only to some environments (e.g., skipped in test mode)?
+   - What happens when the check throws, times out, or meets a role or value it does not know?
 
 4. **Privilege identification**:
    - Does the endpoint path suggest it is admin/privileged (`/admin/`, `/manage/`, `/internal/`)?

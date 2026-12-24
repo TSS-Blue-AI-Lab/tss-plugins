@@ -36,10 +36,17 @@ user-controlled (that is the verify phase's job).
    - `` `SELECT * FROM ${tableVar}` ``
    - `f"SELECT * ORDER BY {sort_col}"`
 
+6. **NoSQL filters that take request values** (MongoDB, Mongoose, CouchDB and similar). Here the danger is the **type** of the value, not text in a string:
+   - A whole request object as the filter: `find(req.query)`, `find_one(request.json)`
+   - A single value from JSON, or from a parser that turns `a[b]=c` into an object, with no check that it is a string or number
+   - JavaScript built from input: `$where`, `$function`, `$accumulator`, `mapReduce`
+   - Input used as a field name, as `$regex`, or as a stage in `aggregate`
+   - Updates that take a request object: `updateOne(filter, req.body)`
+
 ## What to skip (safe — do not flag)
 
 - Static query strings with no dynamic parts: `cursor.execute("SELECT * FROM users WHERE id = %s", (val,))`
-- ORM safe query builder methods: `.filter()`, `.where(col: val)`, `.findOne()`, `.findUnique()`, `prisma.$queryRaw` with tagged template literals
+- ORM safe query builder methods on SQL databases: `.filter()`, `.where(col: val)`, `.findOne()`, `.findUnique()`, `prisma.$queryRaw` with tagged template literals
 - Properly parameterized raw queries where the string itself is static and values are passed as a separate argument list: `execute("SELECT * WHERE id = %s", (val,))`, `query("SELECT * WHERE id = ?", [val])`
 
 ## Recon output — record each candidate as

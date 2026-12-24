@@ -1,0 +1,28 @@
+{
+  "name": "Insecure token check",
+  "group": "Access and identity",
+  "summary": "Finds JSON Web Token (JWT) checks that can be bypassed, which can let an attacker sign in as someone else.",
+  "looksFor": [
+    {
+      "label": "Tokens read without checking the signature",
+      "example": "jwt.decode(token)"
+    },
+    {
+      "label": "Signing algorithm not restricted",
+      "example": "alg: none"
+    },
+    {
+      "label": "Weak or hardcoded signing secrets"
+    },
+    {
+      "label": "Keys chosen through token headers the sender controls",
+      "example": "kid, jku, jwk"
+    },
+    {
+      "label": "Expiry, issuer or audience not checked",
+      "example": "exp, iss, aud"
+    }
+  ],
+  "method": "It maps where tokens are created, read and checked, then tests every place that checks a token for each known weakness. It stops if the project does not use these tokens.",
+  "ignores": "Projects without JWTs. Routes that have no sign-in check at all belong to the Missing authorisation hunter."
+}

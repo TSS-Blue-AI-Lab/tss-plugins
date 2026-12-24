@@ -1,0 +1,29 @@
+{
+  "name": "Cross-site scripting",
+  "group": "Injection",
+  "summary": "Finds user content that reaches a web page without being made safe, so it can run scripts in another person's browser.",
+  "looksFor": [
+    {
+      "label": "Template output with escaping turned off",
+      "example": "{{ value | safe }}"
+    },
+    {
+      "label": "HTML built by joining strings on the server",
+      "example": "res.send(\"<p>\" + name + \"</p>\")"
+    },
+    {
+      "label": "Raw HTML inserted in the browser",
+      "example": "element.innerHTML = value"
+    },
+    {
+      "label": "Text executed as JavaScript",
+      "example": "new Function(value)()"
+    },
+    {
+      "label": "Page address or messages passed into the page unescaped",
+      "example": "location.hash"
+    }
+  ],
+  "method": "It finds every place where variable data is written as raw HTML or script, then traces whether a user can influence it without effective escaping.",
+  "ignores": "Output that the framework escapes automatically, plain text assignments, and HTML cleaned by a trusted sanitiser such as DOMPurify."
+}

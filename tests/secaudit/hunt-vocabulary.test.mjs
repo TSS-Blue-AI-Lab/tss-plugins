@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'plugins', 'secaudit')
-const HUNTERS = ['businesslogic','fileupload','graphql','hardcodedsecrets','idor','jwt','missingauth','pathtraversal','rce','sqli','ssrf','ssti','xss','xxe']
+const HUNTERS = ['aifeatures','businesslogic','cicd','crosssite','crypto','fileupload','graphql','hardcodedsecrets','idor','jwt','missingauth','pathtraversal','rce','sqli','ssrf','ssti','xss','xxe']
 
 // Bracketed hunt-verdict tags that must NOT survive in any Hunter SKILL.md.
 const FORBIDDEN = [
@@ -73,5 +73,12 @@ assert.deepStrictEqual(
   [],
   'legacy-prose check must not flag the legitimate "Do NOT classify as vulnerable/not-vulnerable" reminder',
 )
+
+// The class list lives in several files, because the workflow cannot import and the launcher is prose.
+for (const file of ['workflows/secaudit.js', 'skills/run/SKILL.md', 'skills/secaudit-orchestrator/SKILL.md', 'README.md',
+  'skills/secaudit-generate-artifacts/report-data.schema.json', 'skills/secaudit-generate-artifacts/scripts/report-contract.mjs']) {
+  const src = readFileSync(join(root, file), 'utf8')
+  for (const d of HUNTERS) assert.match(src, new RegExp(`\\b${d}\\b`), `${file} does not list ${d}`)
+}
 
 console.log('PASS hunt-vocabulary: detector SKILL.md + examples.md contracts')

@@ -44,6 +44,29 @@ const emptyReason = structuredClone(data)
 emptyReason.findings[0].challengeReason = ''
 assert.throws(() => validateReportData(emptyReason), /finding\.challengeReason is required/)
 
+// The attack path and the other places are optional: older reports do not have them.
+const withFields = fields => ({ ...data, findings: [{ ...data.findings[0], ...fields }, ...data.findings.slice(1)] })
+const good = {
+  attackPath: [{ step: 'GET /orders', at: null }, { step: 'db.raw', at: 'src/a.js:5' }],
+  condition: 'the victim is signed in', traceReason: 'nothing checks the id',
+  alsoAt: ['src/b.js:2'], alsoFoundAs: [{ class: 'idor', at: 'src/a.js:1' }],
+}
+assert.doesNotThrow(() => validateReportData(withFields(good)))
+assert.doesNotThrow(() => validateReportData(withFields({
+  attackPath: null, condition: null, traceReason: null, alsoAt: [], alsoFoundAs: [],
+})))
+for (const [bad, message] of [
+  [{ attackPath: [] }, /attackPath/],
+  [{ attackPath: 'a → b' }, /attackPath/],
+  [{ attackPath: [{ step: '', at: null }] }, /attackPath/],
+  [{ attackPath: [{ step: 'x', at: 5 }] }, /attackPath/],
+  [{ condition: '' }, /condition/],
+  [{ traceReason: '' }, /traceReason/],
+  [{ alsoAt: [''] }, /alsoAt/],
+  [{ alsoAt: null }, /alsoAt/],
+  [{ alsoFoundAs: [{ class: 'nope', at: 'a:1' }] }, /alsoFoundAs/],
+]) assert.throws(() => validateReportData(withFields({ ...good, ...bad })), message)
+
 // missingArtifacts: a deliverable counts as present only if it exists with >0 bytes; -1 (missing),
 // 0 (empty), or a non-integer size must be flagged — the fail-loud gate that stops a publish agent
 // reporting success while having written nothing.

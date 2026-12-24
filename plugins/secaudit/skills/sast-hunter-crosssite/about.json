@@ -1,0 +1,27 @@
+{
+  "name": "Cross-site requests",
+  "group": "Access and identity",
+  "summary": "Finds places where another website can act as a signed-in user, read their data, or send them to an attacker's page.",
+  "looksFor": [
+    {
+      "label": "Changes that rely only on the login cookie",
+      "example": "csrf().disable()"
+    },
+    {
+      "label": "Read requests that change something"
+    },
+    {
+      "label": "Settings that let any website read private answers",
+      "example": "SetIsOriginAllowed(_ => true)"
+    },
+    {
+      "label": "Allowed websites checked with a loose pattern"
+    },
+    {
+      "label": "Redirects to an address taken from the request",
+      "example": "?next=, ?returnTo="
+    }
+  ],
+  "method": "It first checks whether the browser sends the login by itself, then goes through the routes that change something, the cross-site settings and the redirects, and looks for protection before it calls it missing.",
+  "ignores": "Missing protection where code puts the token in a header, requests that change nothing, open access to public data, and redirects to a fixed list of targets."
+}

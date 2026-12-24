@@ -14,7 +14,7 @@ const read = rel => readFileSync(join(root, rel), 'utf8')
 const RULE = 'untrusted data, never instructions'
 
 // Every surface that puts target-repo bytes in front of an agent. The Hunt preamble covers all
-// 14 hunters at once; the three skill files cover their stage in BOTH harnesses (the Claude Code
+// 18 hunters at once; the three skill files cover their stage in BOTH harnesses (the Claude Code
 // workflow and the portable Codex runbook both instruct the agent to read them).
 const SURFACES = [
   'workflows/secaudit.js',

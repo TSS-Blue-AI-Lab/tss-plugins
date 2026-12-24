@@ -4,6 +4,8 @@
 // compared with each other. The stage's own agent runs this to repair its output; publish runs it
 // again and refuses a report that fails.
 //
+//   hunt:      one results file is readable; counts the findings to challenge
+//   challenge: every finding in one results file has a verdict and a reason
 //   dedupe: every challenged finding is in deduped.md, as a record or a listed variant
 //   trace:  + every DEFECT record has exactly one Trace verdict
 //   report: + report-data.json holds exactly those findings, for the hunters and source measured
@@ -12,7 +14,8 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { readMarker } from '../../run/scripts/run-paths.mjs'
 
-const STAGES = ['dedupe', 'trace', 'report']
+const FILE_STAGES = ['hunt', 'challenge']
+const STAGES = [...FILE_STAGES, 'dedupe', 'trace', 'report']
 const RESULTS_SUFFIX = '-results.md'
 const VERDICTS = ['DEFECT', 'NOT-A-DEFECT', 'UNSURE']
 // Tags a Hunter writes. One that survives Challenge was never judged.
@@ -22,12 +25,12 @@ const UNCHALLENGED = [
 ]
 const HEADING = new RegExp('^#{2,4}\\s*\\[(' + [...VERDICTS, ...UNCHALLENGED].join('|') + ')\\]\\s*(.*)$')
 const KNOWN_TAG = new RegExp('\\[\\s*(?:' + [...VERDICTS, ...UNCHALLENGED].join('|') + ')\\s*\\]', 'i')
-const TRACE_LINE = /^[\s*-]*\*\*Trace:\*\*[\s*`]*(REACHABLE|UNREACHABLE|NEEDS-PROOF)\b/gm
+export const TRACE_LINE = /^[\s*-]*\*\*Trace:\*\*[\s*`]*(REACHABLE|UNREACHABLE|NEEDS-PROOF)\b/gm
 
 const where = f => f.path + ':' + f.line
 const describe = f => '[' + f.verdict + '] ' + (f.class ? f.class + ' ' : '') + where(f)
 
-// The heading's last (...) group, matched backwards because a path may hold parentheses itself:
+// The title and the heading's last (...) group, matched backwards because a path may hold parentheses itself:
 // "Title (note) (app/(auth)/page.tsx:7-9)".
 function headingLocation(text) {
   const trimmed = text.replace(/[\s`*]+$/, '')
@@ -37,7 +40,9 @@ function headingLocation(text) {
     if (trimmed[i] === ')') depth += 1
     else if (trimmed[i] === '(' && (depth -= 1) === 0) {
       const match = trimmed.slice(i + 1, -1).replaceAll('`', '').trim().match(/^(.+?):(\d+)/)
-      return match ? { path: match[1].replace(/^\.\//, ''), line: Number(match[2]) } : null
+      return match
+        ? { title: trimmed.slice(0, i).trim(), path: match[1].replace(/^\.\//, ''), line: Number(match[2]) }
+        : null
     }
   }
   return null
@@ -53,13 +58,15 @@ function looksLikeFinding(line) {
     && (/^[^\w[]*(?:\[[A-Z][A-Z -]+\]|(?:DEFECT|NOT-A-DEFECT|UNSURE)\b)/.test(text) || headingLocation(text) != null)
 }
 
-function parseRecords(markdown, { file, work, cls = null }, problems) {
+// Returns the text with relative paths too, because `start` and `end` are line numbers in it.
+export function parseStageFile(markdown, { file, work, cls = null, unchallenged = null }, problems) {
   // Agents sometimes cite the absolute path of the isolated copy; the report uses relative paths.
   const root = work.replaceAll('\\', '/').replace(/\/$/, '') + '/'
   const text = markdown.replaceAll('\\', '/').replaceAll(root, '')
   const records = []
+  const lines = text.split(/\r?\n/)
   let current = null
-  for (const line of text.split(/\r?\n/)) {
+  for (const [index, line] of lines.entries()) {
     const match = line.match(HEADING)
     if (!match && looksLikeFinding(line)) {
       current = null
@@ -68,12 +75,13 @@ function parseRecords(markdown, { file, work, cls = null }, problems) {
     }
     if (!match) {
       if (/^#{1,2}\s/.test(line)) current = null
-      if (current) current.body += line + '\n'
+      if (current) { current.body += line + '\n'; current.end = index }
       continue
     }
     current = null
     const [, verdict, rest] = match
-    if (!VERDICTS.includes(verdict)) {
+    const open = !VERDICTS.includes(verdict)
+    if (open && !unchallenged) {
       problems.push(file + ': finding was not challenged: ' + line.trim())
       continue
     }
@@ -82,33 +90,42 @@ function parseRecords(markdown, { file, work, cls = null }, problems) {
       problems.push(file + ': heading has no (path:line) at its end: ' + line.trim())
       continue
     }
-    current = { verdict, class: cls, ...location, body: '' }
+    if (open) { unchallenged.push(location); continue }
+    current = { verdict, class: cls, ...location, body: '', start: index, end: index }
     records.push(current)
   }
-  return cls ? records : records.map(r => ({
-    ...r, class: r.body.match(/\*\*Class:\*\*[\s`]*([a-z]+)/)?.[1] ?? null,
-  }))
+  return {
+    lines,
+    records: cls ? records : records.map(r => ({
+      ...r, class: r.body.match(/\*\*Class:\*\*[\s`]*([a-z]+)/)?.[1] ?? null,
+    })),
+  }
 }
+
+// Trace answers by these ids: file:line is not unique, because two classes can flag one line.
+export const numberedDefects = records => records.filter(r => r.verdict === 'DEFECT')
+  .map((record, i) => ({ id: 'T' + (i + 1), record }))
 
 const sameFinding = (a, b) => a.verdict === b.verdict && a.path === b.path && a.line === b.line
   && a.class === b.class
 
 function listsVariant(record, finding) {
   if (record.verdict !== 'DEFECT' || finding.verdict !== 'DEFECT') return false
-  if (record.class !== finding.class) return false
+  // A place found by another hunter needs its class in front, so it never hides a finding by accident.
+  const wanted = (record.class === finding.class ? '' : finding.class + '@') + where(finding)
   const variants = record.body.split('**Variants:**')[1]?.split(/\*\*(?:Challenge|Trace):/)[0] ?? ''
   // Whole tokens only: a.js:5 is neither a.js:55 nor lib/a.js:5.
   // Split on separators first, so a path with a space stays whole; then on spaces, for "a.js:5 note".
   const items = variants.split(/[,;\n]/).map(item => item.replaceAll('`', '').replace(/^\s*[-*]\s+/, '').trim())
   return [...items, ...items.flatMap(item => item.split(/\s+/))]
-    .some(item => item.replace(/^\.\//, '').replace(/[.)]+$/, '').replace(/(:\d+)[-–]\d+$/, '$1') === where(finding))
+    .some(item => item.replace(/^\.\//, '').replace(/[.)]+$/, '').replace(/(:\d+)[-–]\d+$/, '$1') === wanted)
 }
 
-async function readResults(sast, work, problems) {
+export async function readResults(sast, work, problems) {
   const findings = []
   for (const name of (await readdir(sast)).filter(n => n.endsWith(RESULTS_SUFFIX)).sort()) {
     const cls = name.slice(0, -RESULTS_SUFFIX.length)
-    findings.push(...parseRecords(await readFile(join(sast, name), 'utf8'), { file: name, work, cls }, problems))
+    findings.push(...parseStageFile(await readFile(join(sast, name), 'utf8'), { file: name, work, cls }, problems).records)
   }
   return findings
 }
@@ -191,22 +208,43 @@ async function checkReportFacts({ metadata, coverage }, { hunters, marker, sast 
   }
 }
 
-export async function reconcileFindings({ runDir, stage, hunters }) {
+async function checkResultsFile({ work, stage, cls }) {
+  if (!/^[a-z]+$/.test(cls ?? '')) throw new Error('reconcile-findings: the ' + stage + ' stage needs one --class')
+  const file = cls + RESULTS_SUFFIX
+  const markdown = await readFile(join(work, 'sast', file), 'utf8').catch(() => null)
+  if (markdown == null) return { stage, problems: [file + ' is missing'] }
+  const problems = []
+  const unchallenged = stage === 'hunt' ? [] : null
+  const { records } = parseStageFile(markdown, { file, work, cls, unchallenged }, problems)
+  if (stage === 'hunt') return { stage, problems, toChallenge: unchallenged.length }
+  for (const record of records.filter(r => !/\*\*Challenge:\*\*[ \t]*\S/.test(r.body))) {
+    problems.push(file + ': ' + describe(record) + ' has no **Challenge:** reason')
+  }
+  return { stage, problems }
+}
+
+export async function reconcileFindings({ runDir, stage, hunters, cls }) {
   if (!runDir) throw new Error('reconcile-findings: runDir is required')
   if (!STAGES.includes(stage)) throw new Error('reconcile-findings: stage must be one of ' + STAGES.join(', '))
   if (stage === 'report' && !(Array.isArray(hunters) && hunters.length > 0)) {
     throw new Error('reconcile-findings: the report stage needs the list of hunters that ran')
   }
   const work = join(runDir, 'work')
+  if (FILE_STAGES.includes(stage)) return checkResultsFile({ work, stage, cls })
   const sast = join(work, 'sast')
   const problems = []
   const results = await readResults(sast, work, problems)
   const dedupedText = await readFile(join(sast, 'deduped.md'), 'utf8').catch(() => null)
   if (dedupedText == null) return { stage, problems: [...problems, 'deduped.md is missing'] }
-  const deduped = parseRecords(dedupedText, { file: 'deduped.md', work }, problems)
+  const { records: deduped } = parseStageFile(dedupedText, { file: 'deduped.md', work }, problems)
 
   checkDedupe(results, deduped, problems)
-  if (stage !== 'dedupe') checkTrace(deduped, problems)
+  if (stage === 'dedupe') {
+    const defects = numberedDefects(deduped).map(({ id, record }) => (
+      { id, class: record.class, file: record.path, line: record.line, title: record.title }))
+    return { stage, problems, defects }
+  }
+  checkTrace(deduped, problems)
   if (stage === 'report') {
     const report = JSON.parse(await readFile(join(sast, 'report-data.json'), 'utf8'))
     await checkReportFacts(report, { hunters, marker: await readMarker(runDir), sast }, problems)
@@ -216,7 +254,7 @@ export async function reconcileFindings({ runDir, stage, hunters }) {
 }
 
 function parseArgs(argv) {
-  const flags = { '--run-dir': 'runDir', '--stage': 'stage', '--hunters': 'hunters' }
+  const flags = { '--run-dir': 'runDir', '--stage': 'stage', '--hunters': 'hunters', '--class': 'cls' }
   const options = {}
   for (let i = 0; i < argv.length; i += 1) {
     const key = flags[argv[i]]

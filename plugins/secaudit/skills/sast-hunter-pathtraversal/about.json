@@ -1,0 +1,25 @@
+{
+  "name": "Path traversal",
+  "group": "Files and network",
+  "summary": "Finds file paths built from user input that can leave the intended folder.",
+  "looksFor": [
+    {
+      "label": "Files opened from a variable path",
+      "example": "fs.readFile(path)"
+    },
+    {
+      "label": "Files served from a variable path",
+      "example": "res.sendFile(path)"
+    },
+    {
+      "label": "Paths joined with a variable",
+      "example": "path.join(base, name)"
+    },
+    {
+      "label": "Archives extracted without checking entry names",
+      "example": "zipfile.ZipFile(f).extractall(dir)"
+    }
+  ],
+  "method": "It finds every file operation with a variable path, traces whether a user controls that path, and checks whether anything really stops it from leaving the folder.",
+  "ignores": "Fixed paths, paths that come only from server configuration, and static folders with a fixed root."
+}

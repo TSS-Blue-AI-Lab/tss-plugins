@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 
 export const ALL_HUNTERS = [
-  'businesslogic', 'fileupload', 'graphql', 'hardcodedsecrets', 'idor', 'jwt',
+  'aifeatures', 'businesslogic', 'cicd', 'crosssite', 'crypto', 'fileupload', 'graphql', 'hardcodedsecrets', 'idor', 'jwt',
   'missingauth', 'pathtraversal', 'rce', 'sqli', 'ssrf', 'ssti', 'xss', 'xxe',
 ]
 const SEVERITIES = ['Critical', 'High', 'Medium', 'Low']
@@ -66,6 +66,21 @@ function validateCoverage(coverage) {
   )
 }
 
+// Optional: reports written before Trace returned its parts do not have these.
+function validateTraceDetails({ attackPath, condition, traceReason, alsoAt, alsoFoundAs }) {
+  const textOrNull = value => value === undefined || value === null || nonEmpty(value)
+  const listOf = (value, valid) => value === undefined || (Array.isArray(value) && value.every(valid))
+  requireValue(
+    attackPath === null || (listOf(attackPath, s => nonEmpty(s?.step) && (s.at === null || nonEmpty(s.at))) && attackPath?.length !== 0),
+    'finding.attackPath must be null or a non-empty list of {step, at}',
+  )
+  requireValue(textOrNull(condition), 'finding.condition must be a non-empty string or null')
+  requireValue(textOrNull(traceReason), 'finding.traceReason must be a non-empty string or null')
+  requireValue(listOf(alsoAt, nonEmpty), 'finding.alsoAt must be a list of non-empty strings')
+  requireValue(listOf(alsoFoundAs, o => ALL_HUNTERS.includes(o?.class) && nonEmpty(o.at)),
+    'finding.alsoFoundAs must be a list of {class, at} with a known class')
+}
+
 function validateFinding(finding, seenIds) {
   requireValue(nonEmpty(finding.title), 'finding.title is required')
   requireValue(nonEmpty(finding.challengeReason), 'finding.challengeReason is required')
@@ -95,6 +110,8 @@ function validateFinding(finding, seenIds) {
     requireValue(/^[0-9a-f]{16}$/.test(a.codeHash), 'finding.anchor.codeHash must be 16 lowercase hex characters')
     requireValue(/^fp1:[0-9a-f]{24}$/.test(a.fingerprint), 'finding.anchor.fingerprint must be fp1:<24 hex>')
   }
+
+  validateTraceDetails(finding)
 
   const { challengeVerdict, traceVerdict } = finding
   requireValue(

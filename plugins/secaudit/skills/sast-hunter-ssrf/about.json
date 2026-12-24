@@ -1,0 +1,29 @@
+{
+  "name": "Server-side request forgery",
+  "group": "Files and network",
+  "summary": "Finds outbound requests whose destination a user can control, which can expose internal services.",
+  "looksFor": [
+    {
+      "label": "Web requests to a variable address",
+      "example": "fetch(url)"
+    },
+    {
+      "label": "Direct network connections to a variable host",
+      "example": "net.connect(port, host)"
+    },
+    {
+      "label": "Domain lookups of a variable name",
+      "example": "dns.lookup(hostname)"
+    },
+    {
+      "label": "Remote files opened through file functions",
+      "example": "file_get_contents($url)"
+    },
+    {
+      "label": "Command-line download tools",
+      "example": "subprocess.run([\"curl\", url])"
+    }
+  ],
+  "method": "It finds every outbound call with a variable destination, then traces whether a user can influence it without an effective allowlist. Blocklists do not count as protection.",
+  "ignores": "Requests to fully fixed addresses, and fixed connections to local services."
+}

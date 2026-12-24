@@ -27,6 +27,16 @@ try {
   const board = await (await fetch(server.url + '/api/board')).json()
   assert.equal(board.ok, true)
 
+  // The page's own files arrive with the type the browser needs under nosniff.
+  for (const [asset, type] of [
+    ['fonts/Geist-Variable.woff2', 'font/woff2'], ['fonts/GeistMono-Variable.woff2', 'font/woff2'],
+    ['format.js', 'text/javascript; charset=utf-8'],
+  ]) {
+    const response = await fetch(server.url + '/' + asset)
+    assert.equal(response.status, 200, asset)
+    assert.equal(response.headers.get('content-type'), type)
+  }
+
   // Path traversal out of the UI directory is refused, and refused visibly.
   const escaped = await fetch(server.url + '/../scripts/server.mjs')
   assert.ok([403, 404].includes(escaped.status))

@@ -5,6 +5,8 @@ Paste-ready prompt for each Hunt-stage subagent. The shared preamble is byte-ide
 Placeholders:
 - `<CLASS>` — Hunter class (e.g. `sqli`, `idor`).
 - `<WORK>` — the run's working copy path (the orchestrator's `$WORK`).
+- `<RUNDIR>` — the run directory.
+- `<PLUGIN_ROOT>` — the plugin's absolute path.
 
 ---
 
@@ -18,4 +20,7 @@ You are the Hunt stage of the secaudit pipeline. Your results file feeds later C
 
 ```
 Hunter: "<CLASS>". Read the sast-hunter-<CLASS> skill's SKILL.md and execute its method against <WORK>. Write <WORK>/sast/<CLASS>-results.md ending in a ## Coverage section (Covered / Not covered / Shallow).
+
+Then run: node "<PLUGIN_ROOT>/skills/secaudit-generate-artifacts/scripts/reconcile-findings.mjs" --run-dir "<RUNDIR>" --stage hunt --class <CLASS>
+Fix <CLASS>-results.md until its "problems" list is empty, then return the results file and the toChallenge number it printed.
 ```

@@ -41,17 +41,17 @@ Sen, see [NOTICE](NOTICE)). secaudit is not affiliated with or endorsed by Cloud
 
 | Final message | On the board | Meaning | What to do |
 |---|---|---|---|
-| Confirmed | Confirmed by audit | A real flaw that an attacker can reach | Review it, then fix it |
-| Needs a test | Runtime proof required | A real flaw, but reading code cannot show whether an attacker can reach it | Run the test described in the issue |
-| Unsure | Unsure, or "Defect determination required" | The audit could not decide whether it is a flaw. It has no severity | Read the code and decide |
-| Refuted | Refuted | Not a flaw, or no attacker can reach it | Nothing |
-| Dismissed earlier | False positive | Someone already marked it a false positive | Nothing |
+| Confirmed | Reachable | A real flaw that an attacker can reach | Review it, then fix it |
+| Needs a test | Needs runtime proof | A real flaw, but reading code cannot show whether an attacker can reach it | Run the test under "Prove it first" |
+| Unsure | Unsure, or "Audit could not decide" | The audit could not decide whether it is a flaw. It has no severity | Read the code and decide |
+| Refuted | Refuted by the audit, or "Not reachable" | Not a flaw, or no attacker can reach it | Nothing |
+| Dismissed earlier | Marked as false positive | Someone already marked it a false positive | Nothing |
 
 "Needs a test" and "Unsure" are together called *manual review* in the run's files.
 
 ### Where an issue is on the board
 
-The audit's opinion and your decision are separate. "Confirmed by audit" is the audit's opinion;
+The audit's opinion and your decision are separate. "Reachable" is the audit's opinion;
 "Human confirmed" means a person agreed.
 
 | Place | Meaning | How it gets there |
@@ -68,6 +68,15 @@ done for you, because audits differ in what they cover.
 **"Identity needs a merge decision"** means a finding may be the same as an issue already there,
 but the audit could not be sure. There is no merge button: compare the issues and review as usual.
 
+### What an issue tells you
+
+- **How it is reached**: the steps from where an attacker comes in to the flaw. A last line
+  "Only works if" names a condition that must hold.
+- **Other places**: the same flaw elsewhere in the code. One fix may not cover them all.
+- **How to fix it** and **Why the audit flagged it**.
+- **Prove it first**: what the code alone cannot show, and a test for a test environment.
+- **Seen in**: how many of the audits on the board reported it.
+
 Severity runs from Critical to Low, by what a successful attack gives and who can do it. The scale is in
 [secaudit-generate-artifacts](skills/secaudit-generate-artifacts/SKILL.md#severity).
 
@@ -75,16 +84,20 @@ Severity runs from Critical to Low, by what a successful attack gives and who ca
 
 | Code | Vulnerability |
 |---|---|
+| `aifeatures` | Giving an AI model or agent too much trust, such as tools without permission checks or answers that leak private data |
 | `businesslogic` | Business logic flaws, such as changing a price or skipping a step |
+| `cicd` | Build pipelines that let outsiders run commands or take secrets (GitHub Actions, GitLab CI, Azure Pipelines) |
+| `crosssite` | Other websites abusing a signed-in user's browser: CSRF, unsafe CORS settings and open redirects |
+| `crypto` | Weak or misused cryptography, such as guessable reset codes or fast password hashes. Also lists the cryptography in use |
 | `fileupload` | Unsafe file upload |
 | `graphql` | GraphQL injection |
-| `hardcodedsecrets` | Keys and passwords in code that reaches the public, such as browser or mobile code |
+| `hardcodedsecrets` | Keys and passwords written into code. Worst in browser or mobile code, which everyone can read, but server code is checked too |
 | `idor` | Reading or changing other users' records by changing an ID |
 | `jwt` | Mistakes in creating or checking JSON Web Tokens |
-| `missingauth` | Missing login or permission checks |
+| `missingauth` | Missing login or permission checks, and checks that let people in when something fails |
 | `pathtraversal` | Reading or writing files outside the intended folder |
 | `rce` | Running an attacker's code or commands on the server |
-| `sqli` | SQL injection |
+| `sqli` | SQL injection and NoSQL injection |
 | `ssrf` | Making the server send requests an attacker chooses |
 | `ssti` | Server-side template injection |
 | `xss` | Cross-site scripting |
@@ -97,6 +110,10 @@ Severity runs from Critical to Low, by what a successful attack gives and who ca
   Get it from https://nodejs.org.
 - Claude Code, or Codex.
 - No other dependencies: the scripts use Node built-ins only and there is no install step.
+
+> **Codex:** OpenAI may refuse a security audit with "flagged for possible cybersecurity
+> risk". Your account may then need extra access from OpenAI. A full audit in Codex has not
+> been tested for this version.
 
 ## Install
 
@@ -207,6 +224,18 @@ node "<plugin>/skills/issues/scripts/server.mjs" --project "<project>"
 The server binds to `127.0.0.1` only, serves one project, and stops with Ctrl-C. The page needs no
 network. Decisions are saved in `<project-root>/.secaudit/issues.json`.
 [Understanding the results](#understanding-the-results) explains each place and label.
+
+| Page | What it shows |
+|---|---|
+| Issues | The board. Drag a card, or open it to decide |
+| Audit runs | Date, duration, issues by severity and hunters of each audit. Open one for its scope and everything it reported |
+| False positives | What you dismissed and what the audit refuted, with the audit's reason. Search it, or filter by who closed it |
+| Hunters | What each hunter looks for, how it works, what it leaves out, and its issues on the board |
+
+Keys: Esc goes back. While you review a finding, the left and right arrows open the previous and next one.
+
+The first time the board opens after an upgrade, it reads duration, hunters and scope from the
+runs still on disk. What an older audit did not save shows as "Not recorded".
 
 Findings are matched across runs by a code anchor rather than by title or line number, so the
 same defect stays one card as the file changes around it. Nothing done on the board changes a historical run's report.

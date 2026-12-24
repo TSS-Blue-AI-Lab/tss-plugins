@@ -87,6 +87,27 @@ for (const finding of base.findings) {
   }
 }
 
+// One flaw that two hunters found may be one record, but only when the variant names the other class.
+{
+  const { runDir, sast } = makeRun()
+  const flaw = base.findings.find(f => f.challengeVerdict === 'DEFECT')
+  const other = hunters.find(h => h !== flaw.class)
+  const place = `${flaw.path}:${flaw.line}`
+  edit(join(sast, other + '-results.md'), t => t + `\n### [DEFECT] Same flaw (${place})\n**Challenge:** same.\n`)
+  const list = variants => edit(join(sast, 'deduped.md'), t => t.replace(/\*\*Variants:\*\* .*/, '**Variants:** ' + variants))
+  const lost = new RegExp(`${other} ${place} is missing from deduped`)
+  for (const wrong of [place, `${other} ${place}`, `${other}@${place}1`, `xxe@${place}`]) {
+    list(wrong)
+    assert.match(await problems(runDir, 'dedupe'), lost, wrong)
+  }
+  list(`src/b.js:1, \`${other}@${place}\``)
+  assert.equal(await problems(runDir, 'dedupe'), '')
+  // Naming another class never hides a finding of the record's own class.
+  edit(join(sast, flaw.class + '-results.md'), t => t + '\n### [DEFECT] Own (src/own.js:7)\n**Challenge:** x.\n')
+  list(`${other}@${place}, ${other}@src/own.js:7`)
+  assert.match(await problems(runDir, 'dedupe'), /src\/own\.js:7 is missing/)
+}
+
 // Every DEFECT needs exactly one Trace verdict.
 {
   const { runDir, sast } = makeRun()
@@ -162,3 +183,30 @@ for (const heading of [
   assert.match(failed.stdout, /deduped\.md is missing/)
 }
 console.log('PASS reconcile-findings')
+
+// Hunt and Challenge check one results file each, right after writing it.
+{
+  const { runDir, sast } = makeRun()
+  const stage = (stage, cls = 'sqli') => reconcileFindings({ runDir, stage, cls })
+  const file = join(sast, 'sqli-results.md')
+  writeFileSync(file, '## Round 1\n### [FINDING] One (a.py:1)\n**Confidence:** high\n### [FINDING] Two (a.py:2)\n')
+  assert.deepEqual(await stage('hunt'), { stage: 'hunt', problems: [], toChallenge: 2 })
+  assert.equal((await stage('challenge')).problems.length, 2, 'not challenged yet')
+  edit(file, t => t.replaceAll('[FINDING]', '[DEFECT]').replace('(a.py:1)\n', '(a.py:1)\n**Challenge:** real.\n'))
+  assert.match((await stage('challenge')).problems.join('\n'), /a\.py:2 has no \*\*Challenge:\*\* reason/)
+  // Only findings of a later round are still open.
+  edit(file, t => t + '\n## Round 2\n### [FINDING] Three (a.py:3)\n')
+  assert.equal((await stage('hunt')).toChallenge, 1)
+  edit(file, t => t + '\n### [FINDING] No place\n')
+  assert.match((await stage('hunt')).problems.join('\n'), /no \(path:line\)/)
+  assert.match((await stage('hunt', 'xxe')).problems.join('\n'), /xxe-results\.md is missing/)
+  await assert.rejects(stage('hunt', '../x'), /class/)
+}
+// Dedupe hands the defects to Trace, each with its own id.
+{
+  const { runDir } = makeRun()
+  const defects = base.findings.filter(f => f.challengeVerdict === 'DEFECT')
+  assert.deepEqual((await check(runDir, 'dedupe')).defects, defects.map((f, i) => (
+    { id: 'T' + (i + 1), class: f.class, file: f.path, line: f.line, title: f.title })))
+}
+console.log('PASS reconcile-findings per-file stages')

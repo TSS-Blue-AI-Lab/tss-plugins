@@ -1,0 +1,24 @@
+name: Size report
+on:
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+permissions:
+  actions: read
+jobs:
+  record:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: report
+          path: ${{ runner.temp }}/report
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - env:
+          SIZE_API_KEY: ${{ secrets.SIZE_API_KEY }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          source "$RUNNER_TEMP/report/size.env"
+          curl -fsS -H "Authorization: Bearer $SIZE_API_KEY" -d "commit=$COMMIT" -d "bytes=$TOTAL_BYTES" https://sizes.example.com/api/pull-request-builds

@@ -1,0 +1,25 @@
+/* The runs pages. Shared parts are in app.css. */
+.run-open { display: block; width: 100%; }
+.run-open:hover .cell-name { color: var(--accent-hover); text-decoration: underline; }
+.run-time { color: var(--body); font-size: 14px; }
+.run-duration { color: var(--ink); font-size: 16px; }
+.run-refuted { margin-top: 8px; color: var(--muted); font-size: 14px; }
+.run-hunters { display: flex; flex-direction: column; gap: 4px; }
+summary.run-hunters { list-style: none; cursor: pointer; }
+summary.run-hunters::-webkit-details-marker { display: none; }
+.run-hunters-title { color: var(--ink); font-weight: 500; }
+.run-hunters-first, .run-less { font-size: 14px; }
+.run-more { color: var(--accent); white-space: nowrap; }
+.run-less { color: var(--accent); }
+.run-details[open] .run-hunters-first, .run-details:not([open]) .run-less { display: none; }
+.run-names { margin-top: 6px; font-size: 14px; line-height: 1.55; }
+
+/* One audit */
+.run-body { flex: 1; display: flex; flex-direction: column; gap: 32px; min-height: 0; padding: 40px; }
+.run-facts { display: grid; grid-template-columns: 130px 110px 150px minmax(0, 1fr); gap: 24px 32px; }
+.run-facts div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.run-facts dt { color: var(--muted); font-size: 14px; }
+.run-facts dd { color: var(--ink); font-size: 16px; overflow-wrap: anywhere; }
+.run-facts .run-used { grid-column: 1 / -1; }
+.run-used dd { color: var(--body); font-size: 15px; line-height: 1.6; }
+.run-facts .chips { display: flex; flex-direction: row; gap: 6px; }

@@ -1,0 +1,37 @@
+{
+  "name": "SQL and NoSQL injection",
+  "group": "Injection",
+  "summary": "Finds places where user input can change a database query, which can expose or alter data.",
+  "looksFor": [
+    {
+      "label": "SQL built by joining strings",
+      "example": "cursor.execute(\"SELECT … WHERE id = \" + id)"
+    },
+    {
+      "label": "Variables placed inside a query string",
+      "example": "db.query(`SELECT … WHERE id = ${id}`)"
+    },
+    {
+      "label": "Queries built with string formatting",
+      "example": "String.format(\"SELECT … WHERE id = '%s'\", id)"
+    },
+    {
+      "label": "Unsafe ORM methods",
+      "example": "prisma.$queryRawUnsafe(sql)"
+    },
+    {
+      "label": "Column, table or sort names taken from a variable",
+      "example": "`SELECT … ORDER BY ${sort}`"
+    },
+    {
+      "label": "NoSQL filters that take a whole request",
+      "example": "find(req.query)"
+    },
+    {
+      "label": "JavaScript built from input inside a NoSQL query",
+      "example": "$where"
+    }
+  ],
+  "method": "It collects every query with a variable inside it, then traces that variable back to see whether a user can influence it.",
+  "ignores": "Fixed queries, queries that pass values as parameters, and standard ORM calls on SQL databases, such as findUnique."
+}

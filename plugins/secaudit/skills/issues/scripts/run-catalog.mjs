@@ -69,13 +69,14 @@ export async function discoverRuns(projectRoot) {
     const marker = await readMarker(dir)
     if (!marker) continue
     const key = (await canonical(dir)) ?? dir
-    found.set(key, { runId: marker.runId ?? entry.name, runDir: dir, source: 'default' })
+    found.set(key, { runId: marker.runId ?? entry.name, runDir: dir, createdUtc: marker.createdUtc ?? null, source: 'default' })
   }
   for (const { runId, runDir } of (await readCatalog(projectRoot)).runs) {
     const key = (await canonical(runDir)) ?? runDir
     if (found.has(key)) continue
-    if (!(await readMarker(runDir))) continue
-    found.set(key, { runId, runDir, source: 'catalog' })
+    const marker = await readMarker(runDir)
+    if (!marker) continue
+    found.set(key, { runId, runDir, createdUtc: marker.createdUtc ?? null, source: 'catalog' })
   }
   return [...found.values()].sort((a, b) => (a.runId < b.runId ? -1 : a.runId > b.runId ? 1 : 0))
 }

@@ -1,0 +1,29 @@
+{
+  "name": "XML external entities",
+  "group": "Injection",
+  "summary": "Finds XML parsers that still allow external entities, which can expose files or internal services.",
+  "looksFor": [
+    {
+      "label": "Python parsers without hardening",
+      "example": "etree.fromstring(data)"
+    },
+    {
+      "label": "Java parsers with default settings",
+      "example": "DocumentBuilderFactory.newInstance()"
+    },
+    {
+      "label": "PHP parsers that can load external entities",
+      "example": "simplexml_load_string($data)"
+    },
+    {
+      "label": ".NET readers that do not prohibit DTDs",
+      "example": "new XmlDocument().LoadXml(data)"
+    },
+    {
+      "label": "Options that turn entity expansion on",
+      "example": "config.noent"
+    }
+  ],
+  "method": "It finds every XML parser without explicit protection, then traces whether a user can supply the XML.",
+  "ignores": "Parsers with external entities switched off, safe libraries such as defusedxml, and fixed XML files that ship with the project."
+}

@@ -25,11 +25,11 @@ assert.ok(!/\bHarvest\b/.test(cmd), 'retired Harvest stage purged from the launc
 assert.ok(!/\bGapfill\b|\bFeedback\b/.test(cmd), 'retired Gapfill/Feedback loop vocabulary purged from the launcher')
 assert.ok(!/\bvalidators?\b/i.test(cmd), 'retired validator role noun purged from the launcher')
 
-// Hunter discoverability: AskUserQuestion caps at 4 options, so the full 14-class list must be
+// Hunter discoverability: AskUserQuestion caps at 4 options, so the full 18-class list must be
 // spelled out in the hunter question TEXT — the user must never have to guess valid class names.
 assert.match(cmd, /question text MUST (list|include)/i, 'hunter question text must list the available classes')
 assert.match(cmd, /businesslogic[\s\S]*idor[\s\S]*missingauth[\s\S]*ssti,\s*xss,\s*xxe/,
-  'full 14-class list shown in the detector question text so the user knows what is available')
+  'full 18-class list shown in the detector question text so the user knows what is available')
 
 // Plan 2: explicit-only entry point + handshake + Node preflight (spec review decisions 1, 2).
 assert.match(cmd, /disable-model-invocation:\s*true/, 'run skill is explicit-only in Claude')

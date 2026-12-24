@@ -1,0 +1,35 @@
+{
+  "name": "Weak cryptography",
+  "group": "Data and logic",
+  "summary": "Finds places where encryption, hashing or random values are used in a way that breaks the protection they should give.",
+  "looksFor": [
+    {
+      "label": "Secrets made with a predictable generator",
+      "example": "Math.random()"
+    },
+    {
+      "label": "Passwords stored with a fast hash",
+      "example": "hash('sha256', $salt . $password)"
+    },
+    {
+      "label": "Encryption that repeats patterns or does not notice changes",
+      "example": "AES/ECB/PKCS5Padding"
+    },
+    {
+      "label": "Encryption keys fixed in server code"
+    },
+    {
+      "label": "Certificate checks turned off",
+      "example": "rejectUnauthorized: false"
+    },
+    {
+      "label": "Signatures that are not checked, or checked too late"
+    },
+    {
+      "label": "Broken algorithms",
+      "example": "DES, RC4, MD5"
+    }
+  ],
+  "method": "It finds every place that creates random values, hashes, encrypts, signs or configures TLS, asks what the result protects, and follows keys and random values back to where they are made.",
+  "ignores": "Random values and hashes with no security purpose, such as cache keys and retry delays, and current algorithms in normal use. Mistakes with JWTs belong to the Insecure token check hunter."
+}

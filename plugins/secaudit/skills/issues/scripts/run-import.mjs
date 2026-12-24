@@ -40,6 +40,11 @@ function toObservation(finding, runId) {
     impact: finding.impact ?? null,
     remediation: finding.remediation ?? null,
     dynamicTest: finding.dynamicTest ?? null,
+    attackPath: finding.attackPath ?? null,
+    condition: finding.condition ?? null,
+    traceReason: finding.traceReason ?? null,
+    alsoAt: finding.alsoAt ?? [],
+    alsoFoundAs: finding.alsoFoundAs ?? [],
     fingerprint: anchored ?? legacyFingerprintFor(finding),
     fingerprintKind: anchored ? 'anchor' : 'legacy',
     // The audit's own verdict bucket: confirmed, refuted, or manual-review. The board uses it
@@ -71,7 +76,9 @@ export async function importRun(runDir) {
     runDir,
     createdUtc: marker.createdUtc ?? null,
     target: marker.target ?? null,
+    publishedUtc: marker.publishedUtc ?? null,
     scope: marker.scope ?? [],
+    hunters: reportData.metadata.hunters,
     status: 'ok',
     observations: reportData.findings.map(f => toObservation(f, runId)),
   }

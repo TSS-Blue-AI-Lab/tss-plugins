@@ -48,6 +48,8 @@ loopback only and serves one project. Tell the user to stop it with Ctrl-C when 
 
 ## What the board does and does not do
 
+- It has four pages: Issues, Audit runs, False positives and Hunters. "Not recorded" on an audit
+  means that an older version did not save the fact, not that something failed.
 - Human decisions are the only thing that moves a card. An audit verdict of DEFECT is not a
   human confirmation.
 - A finding a human marked a false positive is archived and never raised again by a later audit.

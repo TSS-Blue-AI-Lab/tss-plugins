@@ -44,6 +44,13 @@ verify phase's job).
    - The HTTP method(s) it handles
    - Whether it reads, writes, or deletes data
 
+6. **What a check does when something goes wrong** (failing open):
+   - `catch`/`except`/`rescue` around a login, permission, signature, token or limit check
+   - Timeouts and unavailable services: what is returned then
+   - Defaults: `role = data.get("role", "admin")`, `allowed = true` before the check, an unknown role or status
+   - Missing settings: a check that is skipped when its key, URL or flag is not set
+   - `default:` or a missing branch in a `switch` over roles or states
+
 ## What to ignore
 
 - Publicly intended endpoints: login, register, password reset request, public content (blog posts, product listings)

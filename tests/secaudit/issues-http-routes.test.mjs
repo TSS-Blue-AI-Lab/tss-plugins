@@ -1,7 +1,7 @@
 // tests/secaudit/issues-http-routes.test.mjs
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, dirname } from 'node:path'
+import { join, dirname, basename } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import assert from 'node:assert'
 
@@ -40,6 +40,17 @@ const boardBody = JSON.parse(board.body)
 assert.equal(boardBody.ok, true)
 assert.equal(boardBody.data.columns.inbox.length, 1)
 
+// Every answer that carries a board also carries what the sidebar shows.
+const assertSidebar = board => {
+  assert.equal(board.projectName, basename(projectRoot))
+  assert.deepEqual(board.navCounts, { board: 1, runs: 0, falsepositives: 0, hunters: 18 })
+}
+assertSidebar(boardBody.data)
+
+const hunters = await call('GET', '/api/hunters')
+assert.equal(hunters.status, 200)
+assert.equal(JSON.parse(hunters.body).data.hunters.length, 18)
+
 const id = boardBody.data.columns.inbox[0].id
 const revision = boardBody.data.revision
 
@@ -62,6 +73,7 @@ const stale = await call('POST', `/api/issues/${id}/transition`, {
 assert.equal(stale.status, 409)
 const staleBody = JSON.parse(stale.body)
 assert.equal(staleBody.error.code, 'E_CONFLICT')
+assertSidebar(staleBody.error.board)
 assert.equal(staleBody.error.currentRevision, (await readStore(projectRoot)).revision)
 
 // An illegal move is refused without touching the store.
@@ -79,6 +91,8 @@ assert.equal(ok.status, 200)
 const persisted = await readStore(projectRoot)
 assert.equal(persisted.issues[0].humanState, 'confirmed')
 assert.equal(JSON.parse(ok.body).data.revision, persisted.revision)
+assertSidebar(JSON.parse(ok.body).data.board)
+assertSidebar(JSON.parse((await call('POST', '/api/sync')).body).data.board)
 
 // Unknown issue and unknown route.
 assert.equal((await call('GET', '/api/issues/iss_nope')).status, 404)
@@ -87,7 +101,7 @@ assert.equal((await call('GET', '/api/nothing')).status, 404)
 // DNS rebinding: a page on evil.example can point its own name at 127.0.0.1, which makes this
 // server same-origin to it. The browser still sends the name it used, so only loopback names pass.
 for (const host of ['evil.example', 'evil.example:7777', '127.0.0.1.evil.example', 'localhost@evil.example', '', undefined]) {
-  for (const url of ['/api/board', '/api/archive', '/api/runs', `/api/issues/${id}`]) {
+  for (const url of ['/api/board', '/api/archive', '/api/runs', '/api/hunters', `/api/issues/${id}`]) {
     const refused = await call('GET', url, { headers: { host, origin: undefined } })
     assert.equal(refused.status, 403, `${host} ${url}`)
     assert.equal(JSON.parse(refused.body).error.code, 'E_HOST')

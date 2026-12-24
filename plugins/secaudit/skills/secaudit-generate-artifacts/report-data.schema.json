@@ -28,7 +28,7 @@
           "items": {
             "type": "string",
             "enum": [
-              "businesslogic", "fileupload", "graphql", "hardcodedsecrets", "idor", "jwt",
+              "aifeatures", "businesslogic", "cicd", "crosssite", "crypto", "fileupload", "graphql", "hardcodedsecrets", "idor", "jwt",
               "missingauth", "pathtraversal", "rce", "sqli", "ssrf", "ssti", "xss", "xxe"
             ]
           }
@@ -60,7 +60,7 @@
         "class": {
           "type": "string",
           "enum": [
-            "businesslogic", "fileupload", "graphql", "hardcodedsecrets", "idor", "jwt",
+            "aifeatures", "businesslogic", "cicd", "crosssite", "crypto", "fileupload", "graphql", "hardcodedsecrets", "idor", "jwt",
             "missingauth", "pathtraversal", "rce", "sqli", "ssrf", "ssti", "xss", "xxe"
           ]
         },
@@ -74,6 +74,34 @@
         "impact": { "type": ["string", "null"] },
         "remediation": { "type": ["string", "null"] },
         "dynamicTest": { "type": ["string", "null"] },
+        "attackPath": {
+          "type": ["array", "null"],
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["step", "at"],
+            "properties": {
+              "step": { "type": "string", "minLength": 1 },
+              "at": { "type": ["string", "null"], "minLength": 1 }
+            }
+          }
+        },
+        "condition": { "type": ["string", "null"], "minLength": 1 },
+        "traceReason": { "type": ["string", "null"], "minLength": 1 },
+        "alsoAt": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "alsoFoundAs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["class", "at"],
+            "properties": {
+              "class": { "type": "string", "minLength": 1 },
+              "at": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
         "suppressed": { "type": "boolean" },
         "suppressedIssueId": { "type": ["string", "null"] },
         "anchor": {

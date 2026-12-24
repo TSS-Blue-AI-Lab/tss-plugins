@@ -1,0 +1,25 @@
+{
+  "name": "Remote code execution",
+  "group": "Injection",
+  "summary": "Finds input that can run code on the server through commands, eval-like calls or unsafe deserialisation.",
+  "looksFor": [
+    {
+      "label": "System commands built from variables",
+      "example": "child_process.exec(\"convert \" + file)"
+    },
+    {
+      "label": "Text executed as code",
+      "example": "eval(input)"
+    },
+    {
+      "label": "Modules loaded by a variable name",
+      "example": "require(name)"
+    },
+    {
+      "label": "Unsafe deserialisation",
+      "example": "pickle.loads(data)"
+    }
+  ],
+  "method": "It finds every command, code evaluation and deserialisation call that takes variable data, then traces whether a user can influence that data.",
+  "ignores": "Commands that pass arguments as a list without a shell, JSON parsing, and safe YAML loaders."
+}

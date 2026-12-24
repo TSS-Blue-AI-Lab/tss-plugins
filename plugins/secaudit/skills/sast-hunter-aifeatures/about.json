@@ -1,0 +1,34 @@
+{
+  "name": "Unsafe AI features",
+  "group": "Data and logic",
+  "summary": "Finds places where the application trusts an AI model more than it should, so that text from outsiders can cause real harm.",
+  "looksFor": [
+    {
+      "label": "Tools that take the user, role or price from the model"
+    },
+    {
+      "label": "Tools that can do too much",
+      "example": "any shell command, any SQL, any URL"
+    },
+    {
+      "label": "Model output run as code or as a query",
+      "example": "db.query(sql)"
+    },
+    {
+      "label": "Model output shown as HTML, or with images that carry data out",
+      "example": "![x](https://other.example/?d=…)"
+    },
+    {
+      "label": "Approvals the model can give itself",
+      "example": "if reply[\"approved\"]:"
+    },
+    {
+      "label": "Data of other users or customers that reaches the model"
+    },
+    {
+      "label": "MCP servers without a sign-in check"
+    }
+  ],
+  "method": "For each call to a model, it notes whose text goes in and where the answer goes, then follows the answer to the place where it takes effect and looks for a check in the code.",
+  "ignores": "Prompt injection without a harmful result, missing prompt filters on their own, output shown as plain text, and wrong or biased answers."
+}

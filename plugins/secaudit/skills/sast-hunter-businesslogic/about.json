@@ -1,0 +1,27 @@
+{
+  "name": "Business logic",
+  "group": "Data and logic",
+  "summary": "Finds ways to abuse the product itself, such as price manipulation, skipped steps, exceeded limits and race conditions.",
+  "looksFor": [
+    {
+      "label": "Prices or amounts trusted from the request"
+    },
+    {
+      "label": "Negative, zero or out-of-range quantities"
+    },
+    {
+      "label": "Mandatory steps in a workflow that can be skipped"
+    },
+    {
+      "label": "Coupons, refunds, referrals and rewards that can be reused or farmed"
+    },
+    {
+      "label": "Balance, stock or coupon checks that parallel requests can beat"
+    },
+    {
+      "label": "Paid features not checked at the time of use"
+    }
+  ],
+  "method": "It works out what the application does and which business rules it should enforce, writes attack scenarios for those rules, then checks whether the server really enforces each one.",
+  "ignores": "Injection, sign-in and record-ownership problems, which other hunters cover. Rules that the server or the database already enforces are dropped."
+}

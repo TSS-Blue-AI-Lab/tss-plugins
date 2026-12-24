@@ -1,17 +1,18 @@
 ---
 name: sast-hunter-sqli
 description: >-
-  Detect SQL injection vulnerabilities in a codebase using an inline three-phase
+  Detect SQL and NoSQL injection vulnerabilities in a codebase using an inline three-phase
   method: recon (find unsafe SQL construction sites via references/sinks.md), verify
   (taint analysis via references/examples.md), and merge (write results). Covers
-  string concat, f-strings, unsafe ORM methods, and dynamic identifiers. Requires
+  string concat, f-strings, unsafe ORM methods, dynamic identifiers, and query
+  operators or JavaScript injected into MongoDB-style queries. Requires
   sast/architecture.md (run sast-analysis first). Outputs findings to
   sast/sqli-results.md. Use when asked to find SQLi or database injection bugs.
 ---
 
-# SQL Injection (SQLi) Detection
+# SQL and NoSQL Injection Detection
 
-You are performing a focused security assessment to find SQL injection vulnerabilities.
+You are performing a focused security assessment to find SQL and NoSQL injection vulnerabilities.
 Work the method below **inline, in this one context**: recon → verify → merge. Read the
 reference files as each phase directs.
 
@@ -28,10 +29,10 @@ reference files as each phase directs.
 
 ## Method
 
-### Phase 1 — Recon: find vulnerable SQL construction sites
+### Phase 1 — Recon: find vulnerable query construction sites
 
 Read `references/sinks.md`. Using the tech stack in `sast/architecture.md`, search the
-codebase for those sink patterns. Flag ANY dynamic variable embedded in a query string —
+codebase for those sink patterns. Flag ANY dynamic variable embedded in a query string, and any request value used in a NoSQL filter —
 do not yet decide whether it is user-controlled. Record each candidate: `file:line`, the
 sink call, and the dynamic expression.
 
@@ -77,9 +78,9 @@ with only the new candidates — never modify the Executive Summary, an existing
 ## Important Reminders
 
 - Read `sast/architecture.md` for tech-stack context before starting.
-- **Phase 1 is purely structural**: flag any dynamic variable embedded in a SQL query string, regardless of origin. Do not trace user input in Phase 1 — that is Phase 2's job.
+- **Phase 1 is purely structural**: flag any dynamic variable embedded in a SQL query string, regardless of origin, and any request value used in a NoSQL filter. Do not trace user input in Phase 1 — that is Phase 2's job.
 - **Phase 2 is purely taint analysis**: for each candidate, trace the interpolated variable back to its origin. If it comes from a user-controlled source, the site is a real vulnerability.
-- Focus on **raw SQL and ORM raw/unsafe methods**. Standard ORM query builder calls (`.filter()`, `.where(col: val)`, `.find()`) are safe by default — do not flag them.
+- Focus on **raw SQL and ORM raw/unsafe methods**. Standard ORM query builder calls (`.filter()`, `.where(col: val)`, `.find()`) are safe by default for **SQL** databases — do not flag them. For MongoDB-style databases they are only safe when the value cannot be an object.
 - When in doubt, still record it as a `[FINDING]` with `**Confidence:** low` — never drop it. Downstream Challenge/Trace decide; false negatives are worse than false positives.
 - Taint can flow indirectly: a request parameter may be extracted in a middleware, stored in a shared object, passed through several helper functions, and finally reach the query construction. Trace the full chain.
 - Custom escaping (including `mysql_real_escape_string`, `addslashes`, or homegrown sanitizers) is **not** equivalent to parameterization — record as a `[FINDING]` with `**Confidence:** medium` even if escaping is present.

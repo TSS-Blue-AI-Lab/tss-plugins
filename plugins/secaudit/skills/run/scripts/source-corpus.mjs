@@ -24,6 +24,10 @@ export const SOURCE_EXTENSIONS = new Set([
   '.hbs', '.twig', '.graphql', '.gql',
 ])
 
+// Pipeline files run commands, so they count as source. Other YAML is mostly data.
+const PIPELINE_FILE = /(^|\/)(\.github\/(workflows\/[^/]+|actions\/.+\/action)|action|\.gitlab-ci|azure-pipelines[^/]*)\.ya?ml$/
+export const isPipelineFile = rel => PIPELINE_FILE.test(rel)
+
 const ancestors = rel => rel.split('/').slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join('/'))
 
 // Files under root that Git does not ignore, and their directories, or null when Git cannot say:
@@ -182,7 +186,7 @@ export async function measureSource(root, files) {
   let sourceLines = 0
   let sourceBytes = 0
   for (const rel of files) {
-    if (!SOURCE_EXTENSIONS.has(extname(rel).toLowerCase())) continue
+    if (!SOURCE_EXTENSIONS.has(extname(rel).toLowerCase()) && !isPipelineFile(rel)) continue
     const buffer = await readFile(join(root, ...rel.split('/')))
     sourceFiles += 1
     sourceBytes += buffer.length
